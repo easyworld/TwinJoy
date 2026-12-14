@@ -1,10 +1,10 @@
 # TwinJoy
 
-**用一块 ESP32-C3，把键盘和鼠标接到 Nintendo Switch 2。**
+**用一块 ESP32 开发板，把键盘和鼠标接到 Nintendo Switch 2。**
 
 TwinJoy 让 Switch 2 把同一块开发板识别为左、右两只 Joy-Con 2。你可以把蓝牙键鼠直接配对到开发板，也可以用电脑上的浏览器转发输入。两种方式可以混用，例如让鼠标直连开发板，用笔记本键盘控制移动。
 
-[下载最新版本](https://github.com/easyworld/TwinJoy/releases/latest) · [快速开始](#快速开始) · [默认键位](#默认键位) · [串口协议](SERIAL.md) · [测试与验收](TESTING.md) · [更新日志](CHANGELOG.md) · [许可证](LICENSE)
+[下载 C3 稳定版](https://github.com/easyworld/TwinJoy/releases/latest) · [快速开始](#快速开始) · [默认键位](#默认键位) · [串口协议](SERIAL.md) · [测试与验收](TESTING.md) · [更新日志](CHANGELOG.md) · [许可证](LICENSE)
 
 ![TwinJoy 手柄总览，左侧为可交互的双手柄，右侧为鼠标模式与灵敏度设置](docs/images/preview.png)
 
@@ -19,27 +19,27 @@ TwinJoy 让 Switch 2 把同一块开发板识别为左、右两只 Joy-Con 2。�
 
 | 项目 | 要求 |
 | --- | --- |
-| 开发板 | ESP32-C3，4 MiB 闪存，带原生 USB Serial/JTAG 接口 |
+| 开发板 | ESP32-C3 或 ESP32-S3（实验支持），至少 4 MiB 闪存，带原生 USB Serial/JTAG 接口 |
 | USB 连接 | 支持数据传输的 USB 线。带多个接口的开发板请连接原生 USB 口 |
 | 控制台 | 支持 Web Serial 的桌面版 Chrome 或 Microsoft Edge |
 | 蓝牙直连 | 支持低功耗蓝牙 HID 的键盘或鼠标，每类可配对一台 |
-| 从源码构建 | ESP-IDF **6.1.1**，目标芯片 `esp32c3` |
+| 从源码构建 | ESP-IDF **6.1.1**，目标芯片 `esp32c3` 或 `esp32s3` |
 
 ## 硬件路线图
 
 - [x] **ESP32-C3**　支持单芯片双手柄、蓝牙键鼠直连和网页控制。
+- [x] **ESP32-S3（实验支持）**　支持双手柄、蓝牙鼠标直连和网页控制，需从本分支源码构建。
 - [ ] **ESP32-C6**　计划适配双手柄连接和蓝牙键鼠直连。
-- [ ] **ESP32-S3**　计划适配双手柄连接和蓝牙键鼠直连。
 
-目前仅提供 ESP32-C3 固件。请勿将 C3 镜像写入 C6 或 S3。
+GitHub Releases 中的预编译固件仅适用于 ESP32-C3。请勿将 C3 镜像写入 S3 或 C6。
 
 ## 快速开始
 
 ### 1. 安装固件
 
-如果开发板已运行 TwinJoy v1.1，请直接[连接主机](#2-连接主机)。首次使用请下载并解压 [TwinJoy v1.1 完整包](https://github.com/easyworld/TwinJoy/releases/download/v1.1/TwinJoy-v1.1-esp32c3.zip)，在项目根目录执行下面的命令。将 `PORT` 替换为开发板的实际串口名，如 `COM5` 或 `/dev/ttyACM0`。
+**ESP32-C3**　如果开发板已运行 TwinJoy v1.1，请直接[连接主机](#2-连接主机)。首次使用请下载并解压 [TwinJoy v1.1 完整包](https://github.com/easyworld/TwinJoy/releases/download/v1.1/TwinJoy-v1.1-esp32c3.zip)，在项目根目录执行下面的命令。将 `PORT` 替换为开发板的实际串口名，如 `COM5` 或 `/dev/ttyACM0`。
 
-**首次安装或分区布局未知**　先备份板上的原有数据。在 ESP-IDF 6.1.1 命令环境中构建并写入引导程序、分区表和应用。
+**首次安装 C3 或分区布局未知**　先备份板上的原有数据。在 ESP-IDF 6.1.1 命令环境中构建并写入引导程序、分区表和应用。
 
 ```sh
 idf.py set-target esp32c3
@@ -47,7 +47,7 @@ idf.py build
 idf.py -p PORT flash
 ```
 
-**升级已有的 TwinJoy 开发板**　如果已有兼容的引导程序和分区表，且 `factory` 应用分区从 `0x10000` 开始，可直接写入[预编译的 v1.1 应用](https://github.com/easyworld/TwinJoy/releases/download/v1.1/twinjoy-esp32c3-v1.1.bin)。烧录前请断开网页串口。
+**升级已有的 ESP32-C3 开发板**　如果已有兼容的引导程序和分区表，且 `factory` 应用分区从 `0x10000` 开始，可直接写入[预编译的 v1.1 应用](https://github.com/easyworld/TwinJoy/releases/download/v1.1/twinjoy-esp32c3-v1.1.bin)。烧录前请断开网页串口。
 
 ```sh
 esptool --chip esp32c3 -p PORT write-flash 0x10000 twinjoy-esp32c3-v1.1.bin
@@ -56,9 +56,19 @@ esptool --chip esp32c3 -p PORT write-flash 0x10000 twinjoy-esp32c3-v1.1.bin
 > [!IMPORTANT]
 > Releases 中的 `.bin` 文件只包含应用程序。请勿写入 `0x0`，也不要用它们单独初始化空白开发板。
 
+**ESP32-S3（实验支持）**　使用此分支的源码和控制页，连接板载原生 USB 口。先备份整片闪存，确认可以覆盖原有分区表与应用。以下命令针对全新源码目录，默认使用 4 MiB 布局，无需 PSRAM。已在使用其他项目分区表的板子请勿直接套用单独的应用升级命令。
+
+```sh
+idf.py set-target esp32s3
+idf.py build
+idf.py -p PORT flash
+```
+
+若原固件把 USB 口配置成其他设备，可按住 BOOT，短按并松开 RESET 后再松开 BOOT，等待系统识别串口。首次烧录后若仍处于下载模式，松开 BOOT 并按一次 RESET。
+
 ### 2. 连接主机
 
-1. 用 Chrome 或 Edge 打开解压后的 `controller.html`，也可[单独下载控制页](https://github.com/easyworld/TwinJoy/releases/download/v1.1/controller.html)后打开。点击 **连接设备**，在串口列表中选择开发板。
+1. 用 Chrome 或 Edge 打开解压后的 `controller.html`，C3 稳定版也可[单独下载控制页](https://github.com/easyworld/TwinJoy/releases/download/v1.1/controller.html)后打开。点击 **连接设备**，在串口列表中选择开发板。
 2. 在 Switch 2 上打开 **手柄 → 更改握法／顺序**，等待控制台顶部显示左、右手柄在线。
 3. 在 **手柄总览** 点击 **合并 L + R**。主机将两侧显示在同一玩家位置后，点击图中的 **A** 确认。
 
@@ -122,7 +132,7 @@ esptool --chip esp32c3 -p PORT write-flash 0x10000 twinjoy-esp32c3-v1.1.bin
 
 ## 参与开发
 
-固件入口在 [main/main.c](main/main.c)，蓝牙键鼠和映射由 [hid_host.h](main/hid_host.h) 处理，鼠标与体感算法在 [motion.h](main/motion.h)。网页与固件通过[串口协议](SERIAL.md)通信。双手柄实现依赖 ESP32-C3 的蓝牙控制器内部接口，源码会检查目标芯片和 ESP-IDF 版本。
+固件入口在 [main/main.c](main/main.c)，蓝牙键鼠和映射由 [hid_host.h](main/hid_host.h) 处理，鼠标与体感算法在 [motion.h](main/motion.h)。网页与固件通过[串口协议](SERIAL.md)通信。双手柄实现依赖 [C3 和 S3 的蓝牙控制器内部接口](main/btdm_identity.h)，源码会检查目标芯片和 ESP-IDF 版本。
 
 欢迎提交 Issue 或 Pull Request。反馈问题时，请附上开发板型号、固件版本、输入方式和复现步骤。提交日志前请移除配对码和设备地址。
 

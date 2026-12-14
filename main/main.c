@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// ESP32-C3 port of desktopsetup/XD2Joy 38e3a59, dual experimental, Dec 2026.
+// ESP32-C3/S3 port of desktopsetup/XD2Joy 38e3a59, dual experimental, Dec 2026.
 #include <stdio.h>
 #include "driver/usb_serial_jtag.h"
 #include "driver/usb_serial_jtag_vfs.h"
@@ -66,26 +66,7 @@ static nvs_handle_t nv;
 static int gap(struct ble_gap_event *e,void *arg);
 static int adv=-1,prefer=0;
 static int64_t rotate_at,restart_at;
-// The stock C3 link manager indexes an existing connection by peer alone.
-// Match the pair (local controller, peer) for two bonded identities only.
-static volatile int advertising_side=-1;
-static volatile unsigned same_peer;
-extern bool __real_r_llm_is_dev_connected(const uint8_t *addr, uint8_t type);
-bool __wrap_r_llm_is_dev_connected(const uint8_t *addr, uint8_t type){
-    bool found=__real_r_llm_is_dev_connected(addr,type);
-    int i=advertising_side;
-    if(found && i>=0 && i<2){
-        side_t *other=&pad[1-i],*target=&pad[i];
-        if(ONLINE(other) && other->encrypted && other->bonded && !ONLINE(target)
-            && target->enabled && ((other->bond.peer.type^type)&1)==0
-            && memcmp(other->bond.peer.val,addr,6)==0
-            && memcmp(other->local,target->local,6)!=0){
-            same_peer++;
-            return false;
-        }
-    }
-    return found;
-}
+#include "btdm_identity.h"
 static int install_key(ble_addr_t peer,const uint8_t *ltk){
     struct ble_store_value_sec sec={.peer_addr=peer,.key_size=16,
         .ltk_present=1,.authenticated=1,.sc=1};
@@ -96,21 +77,6 @@ static int install_key(ble_addr_t peer,const uint8_t *ltk){
 
 // NimBLE indexes a peripheral LTK by central address. Bring up one link at
 // a time and install that side's key before accepting its connection.
-#include "esp_idf_version.h"
-#if !CONFIG_IDF_TARGET_ESP32C3 || ESP_IDF_VERSION != ESP_IDF_VERSION_VAL(6,1,1)
-#error This experimental adapter is specific to C3 IDF 6.1.1
-#endif
-// C3 IDF 6.1.1 BTDM: HCI Read BD_ADDR returns the six bytes at offset 12.
-// Switch one byte only while advertising is stopped. Check the entire
-// current identity first. Both the controller state and change are volatile.
-extern uint8_t *p_llm_env;
-static bool select_identity(side_t *j){
-    if(!p_llm_env || ble_gap_adv_active())return false;
-    uint8_t *addr=p_llm_env+12;
-    if(memcmp(addr,pad[0].local,6) && memcmp(addr,pad[1].local,6))return false;
-    addr[0]=j->local[0];
-    return true;
-}
 static void next_ad(int64_t now){
     if(now<restart_at)return;
     for(int i=0;i<2;i++){
@@ -328,7 +294,7 @@ static void status(void){
     report_status();
     for(int i=0;i<2;i++){
         side_t *j=&pad[i];
-        printf("C3-%c v1.1 adv=%d bond=%d conn=%d h=%d enc=%d stream=%d us=%u sent=%u drop=%u sub=%d paced=%u enabled=%d dual=%u\n",
+        printf(TWINJOY_MODEL "-%c " TWINJOY_VERSION " adv=%d bond=%d conn=%d h=%d enc=%d stream=%d us=%u sent=%u drop=%u sub=%d paced=%u enabled=%d dual=%u\n",
             i?'L':'R',adv==i && ble_gap_adv_active(),j->bonded,ONLINE(j),j->conn,
             j->encrypted,j->streaming,j->interval*1250,j->reports,j->dropped,j->subscribed,j->skipped,j->enabled,same_peer);
     }
