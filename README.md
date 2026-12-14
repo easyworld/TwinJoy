@@ -4,7 +4,7 @@
 
 TwinJoy 让 Switch 2 把同一块开发板识别为左、右两只 Joy-Con 2。你可以把蓝牙键鼠直接配对到开发板，也可以用电脑上的浏览器转发输入。两种方式可以混用，例如让鼠标直连开发板，用笔记本键盘控制移动。
 
-[快速开始](#快速开始) · [下载源码和控制页](https://github.com/easyworld/TwinJoy/archive/refs/heads/main.zip) · [版本发布](https://github.com/easyworld/TwinJoy/releases) · [默认键位](#默认键位) · [串口协议](SERIAL.md) · [测试与验收](TESTING.md) · [更新日志](CHANGELOG.md) · [许可证](LICENSE)
+[快速开始](#快速开始) · [下载源码和控制页](https://github.com/easyworld/TwinJoy/archive/refs/heads/main.zip) · [默认键位](#默认键位) · [串口协议](SERIAL.md) · [测试与验收](TESTING.md) · [更新日志](CHANGELOG.md) · [许可证](LICENSE)
 
 ![TwinJoy 手柄总览，左侧为可交互的双手柄，右侧为鼠标模式与灵敏度设置](docs/images/preview.png)
 
@@ -33,32 +33,27 @@ TwinJoy 让 Switch 2 把同一块开发板识别为左、右两只 Joy-Con 2。�
 
 ### 1. 安装固件
 
-如果开发板已运行 TwinJoy，可直接[连接主机](#2-连接主机)。首次安装前请备份原板数据，完整烧录会覆盖引导程序、分区表和应用。烧录前先断开网页串口。
+已安装当前固件的开发板可以直接[连接主机](#2-连接主机)。首次安装或升级前，先备份板上数据并断开网页串口。
 
-**从源码安装**　三款芯片都可以使用[主分支源码](https://github.com/easyworld/TwinJoy/archive/refs/heads/main.zip)构建。v1.1 发布包只提供 C3 镜像，S3 和 C6 请按以下步骤安装。
-
-解压源码，在 ESP-IDF **6.1.1** 命令环境中进入项目根目录。下面以 S3 为例，其他开发板请把 `esp32s3` 换成上表对应的构建目标，将 `PORT` 换成实际串口名，如 `COM7` 或 `/dev/ttyACM0`。
+下载并解压[最新源码和控制页](https://github.com/easyworld/TwinJoy/archive/refs/heads/main.zip)，在 ESP-IDF **6.1.1** 命令环境中进入项目根目录。三款芯片使用相同的构建流程。以下以 S3 为例，使用 C3 或 C6 时，请将 `esp32s3` 替换为对应的[构建目标](#支持的开发板)。
 
 ```sh
 idf.py set-target esp32s3
 idf.py build
-idf.py -p PORT -b 460800 flash
 ```
 
-若原固件占用了原生 USB 接口，可按住 BOOT，短按并松开 RESET 后再松开 BOOT，等待串口出现。首次烧录后若仍在下载模式，松开 BOOT 并按一次 RESET。
+将以下命令中的 `PORT` 换成实际串口名，如 `COM7` 或 `/dev/ttyACM0`。根据开发板当前状态选择一条命令。
 
-**升级已有的 ESP32-C3**　也可以下载 [C3 v1.1 完整包](https://github.com/easyworld/TwinJoy/releases/download/v1.1/TwinJoy-v1.1-esp32c3.zip)。只有在引导程序和分区表兼容且 `factory` 分区从 `0x10000` 开始时，才可单独写入 [C3 应用镜像](https://github.com/easyworld/TwinJoy/releases/download/v1.1/twinjoy-esp32c3-v1.1.bin)。
+| 场景 | 烧录命令 | 写入内容 |
+| --- | --- | --- |
+| 首次安装，或分区布局不确定 | `idf.py -p PORT -b 460800 flash` | 引导程序、分区表和应用 |
+| 升级 TwinJoy，且引导程序和分区表仍兼容 | `idf.py -p PORT -b 460800 app-flash` | 仅更新应用 |
 
-```sh
-esptool --chip esp32c3 -p PORT write-flash 0x10000 twinjoy-esp32c3-v1.1.bin
-```
-
-> [!IMPORTANT]
-> 该镜像仅含 ESP32-C3 应用。请勿写入 `0x0`、用于空白板初始化，或刷入 S3 和 C6。
+若原固件占用了原生 USB 接口，可按住 BOOT，短按并松开 RESET 后再松开 BOOT，等待串口出现。烧录后若仍在下载模式，松开 BOOT 并按一次 RESET。
 
 ### 2. 连接主机
 
-1. 用 Chrome 或 Edge 打开主分支根目录中的 `controller.html`。C6 使用 CH343 时请使用这份新版控制页。点击 **连接设备**，在串口列表中选择开发板。
+1. 用 Chrome 或 Edge 打开与固件配套的 `controller.html`，文件位于项目根目录。点击 **连接设备**，在串口列表中选择开发板。
 2. 在 Switch 2 上打开 **手柄 → 更改握法／顺序**，等待控制台顶部显示左、右手柄在线。
 3. 在 **手柄总览** 点击 **合并 L + R**。主机将两侧显示在同一玩家位置后，点击图中的 **A** 确认。
 
