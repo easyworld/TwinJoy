@@ -1,0 +1,282 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD2Joy · C3 鼠标与体感</title>
+<style>
+*{box-sizing:border-box}body{margin:6vh auto;padding:0 24px;max-width:850px;color:#e7edf5;background:#0c121b;font:16px/1.6 system-ui}
+header,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:27px;margin:0 auto 0 0}
+small,footer{color:#9fadc1}article{padding:22px;margin:20px 0;border:1px solid #2c394a;background:#151e2b;border-radius:16px}
+button,select{font:inherit;color:inherit;border:1px solid #43526b;border-radius:9px;padding:8px 16px;background:#223145;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}button:enabled:hover,button.active{border-color:#43dfcc;color:#43dfcc}
+#open{background:#66e5cb;color:#0c1720;font-weight:650}#state{color:#66e5cb}
+#keys{display:grid;gap:9px;grid-template-columns:repeat(auto-fit,minmax(98px,1fr));margin:18px 0}
+#keys button{touch-action:none}#keys small{display:block}
+pre{font-size:13px;color:#c1cedf;overflow:auto;max-height:210px;white-space:pre-wrap;overflow-wrap:anywhere}
+summary{cursor:pointer}p{color:#bbc8d9}input{accent-color:#66e5cb}
+
+#movement{background:linear-gradient(125deg,#192b39,#141c2a);border-color:#355366}
+#movement fieldset{border:0;padding:0;margin:0;min-width:0}
+#movement fieldset:disabled{opacity:.56}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.modes button{padding:13px 4px}.modes .active{background:#0f3d3c}
+.modes small{display:block;margin-top:3px}
+#movement p{font-size:14px;line-height:1.7}
+#movement .setting{display:grid;grid-template-columns:110px 1fr 52px;align-items:center;margin:10px 0;gap:12px}
+.setting output{text-align:right;font-variant-numeric:tabular-nums;color:#9aeada}
+.setting input{width:100%}#movement label{font-size:14px}
+#motionnote{min-height:24px;color:#93e4d4}
+#movement h2{margin:0;font-size:18px}
+#counts{font-variant-numeric:tabular-nums}
+@media(max-width:570px){body{padding:0 12px;margin:20px auto}article{padding:14px}.modes button{font-size:14px}}
+
+#trace{margin-top:16px}#trace summary{color:#9aeada;cursor:pointer}
+#scope{width:112px;height:112px;border-radius:50%;border:1px solid #53687a;position:relative;flex-shrink:0;
+background:linear-gradient(90deg,transparent 49%,#355366 49% 51%,transparent 51%),linear-gradient(transparent 49%,#355366 49% 51%,transparent 51%)}
+#dot{position:absolute;top:50%;left:50%;margin:-5px;width:10px;height:10px;border-radius:50%;background:#66e5cb;transition:transform .09s linear}
+#trace div.row{display:flex;gap:18px;align-items:center;margin:16px 0}
+#sample{font:15px monospace;color:#b3f8ef}
+</style>
+<header><h1>XD2Joy <small>/ C3 · 鼠标与体感</small></h1><span id="state">串口未连接</span><button id="open">连接 COM5</button></header>
+<article id="movement">
+<header><h2>右手柄输入</h2><small id="counts">等待设备状态</small></header>
+<p id="motionnote" role="status">连接 COM5 后即可切换模式，直连鼠标无需启用电脑转发。</p>
+<fieldset id="controls" disabled>
+<div class="modes"><button id="m0">右摇杆<small>F6</small></button><button id="m1">原生鼠标<small>F7</small></button><button id="m2">陀螺仪<small>F8</small></button></div>
+<p id="usage"></p><div id="saved" role="status"></div>
+<label class="setting">鼠标灵敏度<input id="mg" type="range" min="10" max="1000" value="420"><output id="mgout">420%</output></label>
+<label class="setting">体感增益<input id="gg" type="range" min="1" max="800" value="32"><output id="ggout">32</output></label>
+<nav><label><input type="checkbox" id="acc" checked>鼠标加速</label><label><input type="checkbox" id="swap" checked>原生鼠标左键用 R</label><label><input type="checkbox" id="ix">反转水平</label><label><input type="checkbox" id="iy">反转垂直</label></nav>
+<p>反转仅影响原生鼠标与体感。切换即时生效，保存后下次开机沿用当前模式与参数。</p>
+<nav><button id="center">体感回正 · F9</button><button id="store">保存到板子</button><button id="defaults">恢复默认参数</button></nav>
+</fieldset>
+<details id="trace"><summary>查看 C3 运动采样</summary>
+<div class="row"><div id="scope" aria-hidden="true"><div id="dot"></div></div>
+<div><output id="sample">等待采样</output><p>圆点表示当前移动方向和相对大小，向右、向下为正。体感模式显示平滑后的移动输入，鼠标模式显示指针位移。数据取自板子，不能代表游戏内视角。</p></div></div></details></article>
+<article id="wireless">
+<header><h1 style="font-size:20px">蓝牙直连</h1><button id="scan" disabled>扫描附近键鼠</button><button id="mute" disabled>暂停直连输入</button></header>
+<p>键鼠选择空闲的 BLE 通道，进入配对模式。选中扫描结果，再点对应连接按钮。配对期间两侧手柄可能短暂断开，完成后自动恢复。已配对的键鼠不需要网页转发。</p>
+<nav><select id="choice" style="max-width:100%"><option value="">等待扫描</option></select><button disabled id="linkK">连接键盘</button><button disabled id="linkM">连接鼠标</button></nav>
+<p id="hint" role="status" style="color:#66e5cb">连接串口后读取状态</p>
+<div id="pin" role="alert" style="font-size:22px;color:#ffce86"></div>
+<div id="hK">键盘 · 等待连接</div><div id="hM">鼠标 · 等待连接</div>
+<p><label>直连鼠标 → 右摇杆灵敏度 <input type="range" min="1" max="150" value="44" id="sensitivity"><output id="value">44</output></label></p>
+<details><summary>管理已配对设备</summary><p>每类设备可保存一个。更换前先移除旧设备。这里只影响 C3 端的键鼠配对。</p><nav><button id="forgetK" disabled>移除键盘</button><button id="forgetM" disabled>移除鼠标</button></nav></details>
+</article>
+<article>
+<nav><button id="lr" disabled>合并 L + R</button><button id="sll" disabled>单左 SL + SR</button><button id="slr" disabled>单右 SL + SR</button><button id="kb" disabled>只转发键盘</button><button id="mode" disabled>电脑键鼠转发</button><label>电脑鼠标 → 右摇杆灵敏度 <input type="range" min="5" max="130" value="44" id="gain"></label></nav>
+<p>在 Switch 2 的“更改握法／顺序”页面等待连接，左右均就绪后点合并 L + R，然后按 A 确认。使用 Windows 键盘时点“只转发键盘”，保持本页在前台，鼠标可直连 C3。WASD 控制左摇杆，鼠标移动按上方模式处理。按 Esc 或切换窗口时停止电脑转发。</p>
+<div id="keys"></div><small id="stats">等待设备状态</small>
+</article>
+<article><strong>串口记录</strong><pre id="log"></pre>
+<details><summary>连接模式</summary><p>切换为单侧会断开另一侧。重启恢复双侧模式。</p>
+<button id="pair" disabled>双侧</button> <button id="onlyl" disabled>仅左侧</button> <button id="onlyr" disabled>仅右侧</button></details></article>
+<footer>使用桌面版 Chrome 或 Edge 打开此文件。连接前请关闭其他串口工具。所有输入均在本机处理。</footer>
+<script>
+const $=id=>document.getElementById(id), down=new Set(), buttons=new Map()
+const map={ArrowUp:['↑',8,1],ArrowDown:['↓',1,1],ArrowLeft:['←',4,1],ArrowRight:['→',2,1],KeyR:['L',16,1],ShiftLeft:['ZL',32,1],Backspace:['−',64,1],KeyG:['LS',128,1],KeyJ:['A',2],KeyK:['B',1],KeyU:['X',8],KeyI:['Y',4],KeyQ:['R',16],KeyE:['ZR',32],Enter:['+',64],KeyF:['RS',128],KeyZ:['SL',32768],KeyX:['SR',16384],KeyH:['HOME',256],KeyC:['C',4096]}
+let port,writer,reader,reading,stream=false,active=false,busy=false,mx=0,my=0,last=false,closing=false
+function log(t){const p=$('log');p.textContent=(p.textContent+t+'\n').slice(-7000);p.scrollTop=p.scrollHeight}
+function state(s){$('state').textContent=s}
+const ready={L:false,R:false},desc={L:'等待左侧',R:'等待右侧'}
+function setStream(v){
+ stream=v
+ $('kb').disabled=!v
+ if(!v){ready.L=ready.R=false;reset()}
+ $('lr').disabled=!(ready.L&&ready.R);$('mode').disabled=!stream
+ $('sll').disabled=!ready.L;$('slr').disabled=!ready.R
+ for(const [k,b] of buttons)b.disabled=!ready[map[k][2]?'L':'R']
+}
+let keyboardOnly=false
+function reset(){active=false;keyboardOnly=false;$('kb').textContent='只转发键盘';down.clear();mx=my=0;$('mode').textContent='电脑键鼠转发';if(document.pointerLockElement)document.exitPointerLock()}
+async function write(s){if(!writer||closing)return;if(busy){if(!s.startsWith('D ')&&s!=='?')setTimeout(()=>write(s),25);return}busy=true;try{await writer.write(new TextEncoder().encode(s+'\n'))}catch(e){log(String(e));setStream(false)}finally{busy=false}}
+
+let paused=false,expiry
+const slot={K:'键盘',M:'鼠标'}
+function hidUI(l){
+ const m=l.match(/^HID-([KM]) /)
+ if(m){
+   let r=m[1],f=Object.fromEntries(l.split(' ').slice(1).map(w=>w.split('=')))
+   paused=f.muted==='1'
+   $('mute').disabled=$('scan').disabled=false
+   $('mute').textContent=paused?'恢复直连输入':'暂停直连输入'
+   $('forget'+r).disabled=f.saved!=='1'||f.busy==='1'
+   $('h'+r).textContent=slot[r]+' · '+(f.ready==='1'?'已连接 · 报告 '+f.rx+' · 解析失败 '+f.bad:f.busy==='1'?'连接中':f.saved==='1'?'等待重连':'尚未配对')
+   if(document.activeElement!==$('sensitivity'))$('sensitivity').value=$('value').textContent=f.gain
+   if($('hint').textContent==='连接串口后读取状态')$('hint').textContent='准备就绪'
+   return true
+ }
+ const d=l.match(/^DEVICE (\d+) (-?\d+) (\d+) (.+)$/)
+ if(d){
+   let sel=$('choice'),o=[...sel.options].find(x=>x.value===d[1])
+   if(!o){o=document.createElement('option');o.value=d[1];sel.append(o)}
+   o.textContent=d[4]+' · '+d[2]+' dBm'
+   $('linkK').disabled=$('linkM').disabled=false
+   return true
+ }
+ if(l.startsWith('HID ')){
+   let key=l.match(/PASSKEY (\d{6})/)
+   if(key){
+     $('pin').textContent='请在蓝牙键盘上输入 '+key[1]+' 并按回车'
+     clearTimeout(expiry);expiry=setTimeout(()=>$('pin').textContent='',30000)
+     return true
+   }
+   if(l.includes('READY')||l.includes('disconnect')||l.includes('encryption'))$('pin').textContent=''
+   if(l.includes('READY'))$('hint').textContent='直连已就绪'
+   else if(l.includes('rescheduling'))$('hint').textContent='正在重新安排连接，手柄将自动恢复'
+   else if(l.includes('SCAN END'))$('hint').textContent=$('choice').options.length?'扫描结束，请选择设备':'没有发现 BLE 键鼠，请确认指示灯快闪后重试'
+   else if(l.includes('forget old'))$('hint').textContent='请先移除同类旧设备'
+   else if(l.includes('busy'))$('hint').textContent='设备正忙或已连接'
+   else if(l.includes('disconnect')||/encryption|timeout|no HID/.test(l))$('hint').textContent=l
+ }
+ return false
+}
+$('scan').onclick=()=>{
+ $('choice').replaceChildren();$('linkK').disabled=$('linkM').disabled=true
+ $('hint').textContent='扫描中，约 12 秒';write('SCAN')
+}
+for(const role of ['K','M']){
+ $('link'+role).onclick=()=>{if($('choice').value!==''){$('hint').textContent='正在连接'+slot[role];write('LINK '+role+' '+$('choice').value)}}
+ $('forget'+role).onclick=()=>{if(confirm('移除 C3 保存的'+slot[role]+'？'))write('FORGET '+role)}
+}
+$('mute').onclick=()=>write(paused?'PLAY':'MUTE')
+$('sensitivity').oninput=()=>$('value').textContent=$('sensitivity').value
+$('sensitivity').onchange=()=>updateMotion('GAIN '+$('sensitivity').value)
+
+
+let motionMode=0,nativeSwap=true
+const hints=['移动控制右摇杆。下方可分别设置直连与电脑转发的摇杆灵敏度。','在 HOME 菜单快速移动一小段唤醒指针，静置约 10 秒后休眠。','移动控制右手柄的模拟旋转。若视角偏移，按 F9 重置模拟姿态。']
+const flags=['acc','ix','iy','swap']
+function clearMouse(){
+ mx=my=0
+ down.delete('Mouse0');down.delete('Mouse2')
+}
+function motionUI(line){
+ if(line.startsWith('MOTION_SAVE ')){
+  $('saved').textContent=line==='MOTION_SAVE ESP_OK'?'已保存，重启后沿用。':'保存失败，请重试。'
+  return true
+ }
+ if(!line.startsWith('MOTION '))return false
+ const v=Object.fromEntries(line.split(' ').slice(1).map(k=>k.split('=')))
+ if(!['0','1','2'].includes(v.mode)||v.rotation===undefined)return true
+ if(motionMode!==+v.mode||nativeSwap!==(v.swap==='1'))clearMouse()
+ motionMode=+v.mode;nativeSwap=v.swap==='1'
+ $('controls').disabled=false
+ for(let i=0;i<3;i++){
+  $('m'+i).classList.toggle('active',i===motionMode)
+  $('m'+i).setAttribute('aria-pressed',String(i===motionMode))
+ }
+ $('center').disabled=motionMode!==2
+ if($('trace').open){
+  const gyro=motionMode===2
+  const a=gyro?-Number(v.vx):Number(v.x),b=gyro?-Number(v.vy):Number(v.y)
+  const size=Math.hypot(a,b),scale=47/(size+(gyro?300:35))
+  $('dot').style.transform='translate('+(a*scale)+'px,'+(b*scale)+'px)'
+  $('sample').textContent=motionMode?'X '+a+'　Y '+b:'请切到原生鼠标或陀螺仪'
+ }
+ $('counts').textContent='累计指针帧 '+v.pointer+'　体感帧 '+v.rotation
+ $('motionnote').textContent=hints[motionMode]
+ $('usage').textContent=motionMode===1&&nativeSwap?'鼠标左键 → R　右键 → ZR':'鼠标左键 → ZR　右键 → R'
+ for(const [id,key] of [['mg','mouse'],['gg','gyro']]){
+  if(document.activeElement!==$(id)){
+   $(id).value=v[key];$(id).oninput()
+  }
+ }
+ flags.forEach((k,i)=>$(k).checked=v[['accel','ix','iy','swap'][i]]==='1')
+ return true
+}
+function updateMotion(cmd){
+ $('saved').textContent=''
+ write(cmd)
+}
+function tune(){
+ let bits=flags.reduce((a,k,i)=>a|(+$(k).checked<<i),0)
+ updateMotion('TUNE '+$('mg').value+' '+$('gg').value+' '+bits)
+}
+for(const id of ['mg','gg',...flags])$(id).onchange=tune
+$('mg').oninput=()=>$('mgout').textContent=$('mg').value+'%'
+$('gg').oninput=()=>$('ggout').textContent=$('gg').value
+for(let i=0;i<3;i++)$('m'+i).onclick=()=>updateMotion('MODE '+i)
+$('center').onclick=()=>write('CENTER')
+$('store').onclick=()=>{$('saved').textContent='正在保存…';write('SAVE')}
+$('defaults').onclick=()=>{$('gain').value=44;updateMotion('GAIN 44\nTUNE 420 32 9\n?')}
+function parse(line){
+ if(motionUI(line))return
+ if(hidUI(line))return
+ if(!/^C3-[RL] /.test(line)){if(line)log(line);if(line.includes('DISCONNECT')){reset();write('?')}return}
+ const side=line[3],x=Object.fromEntries(line.split(' ').map(t=>t.split('=')))
+ ready[side]=x.stream==='1'&&x.enc==='1'&&x.sub==='1'
+ desc[side]=(side==='L'?'左':'右')+'　'+(ready[side]?x.us/1000+' ms · 已提交 '+x.sent+' · 失败 '+x.drop:x.enabled==='0'?'停用':x.conn==='1'?'连接中':x.bond==='1'?'等待重连':'等待配对')
+ setStream(ready.R||ready.L)
+ state(ready.L&&ready.R?'双侧就绪':ready.L?'左侧就绪':ready.R?'右侧就绪':'等待配对')
+ $('stats').textContent=desc.L+'　　 '+desc.R
+ for(const k of ['pair','onlyl','onlyr'])$(k).disabled=false
+}
+async function readLoop(){
+ let buf='';const decoder=new TextDecoder()
+ try{while(true){let {value,done}=await reader.read();if(done)break
+ buf+=decoder.decode(value,{stream:true});let lines=buf.split('\n');buf=lines.pop();lines.forEach(s=>parse(s.trim()))}}
+ catch(e){log(String(e))}finally{reader.releaseLock();reader=null;setStream(false);state('串口已断开');if(!closing)setTimeout(closePort,0)}
+}
+async function closePort(){if(closing)return;closing=true;setStream(false);try{if(reader)await reader.cancel();await reading;if(writer)writer.releaseLock();if(port)await port.close()}catch(e){log(String(e))}finally{port=writer=null;closing=false;$('controls').disabled=true;$('saved').textContent=$('usage').textContent=''
+ $('trace').open=false;$('sample').textContent='等待采样';$('dot').style.transform='none';$('counts').textContent='等待设备状态';$('motionnote').textContent='连接 COM5 后即可切换模式。'
+ for(let i=0;i<3;i++)$('m'+i).classList.toggle('active',false)
+ $('open').textContent='连接 COM5';for(const k of ['pair','onlyl','onlyr'])$(k).disabled=true;for(const k of ['scan','linkK','linkM','forgetK','forgetM','mute'])$(k).disabled=true;$('choice').replaceChildren();$('pin').textContent='';$('hK').textContent=$('hM').textContent='';$('hint').textContent='连接串口后读取状态';state('串口未连接')}}
+$('open').onclick=async()=>{
+ if(port)return closePort()
+ try{
+ if(!navigator.serial)throw Error('请使用桌面版 Edge 或 Chrome')
+ port=await navigator.serial.requestPort({filters:[{usbVendorId:0x303a,usbProductId:0x1001}]})
+ await port.open({baudRate:115200});writer=port.writable.getWriter();reader=port.readable.getReader()
+ $('open').textContent='断开串口';state('等待固件');reading=readLoop();await write('?')
+ }catch(e){log(String(e));await closePort()}
+}
+$('pair').onclick=()=>write('BOTH')
+$('onlyl').onclick=()=>write('ONLYL')
+$('onlyr').onclick=()=>write('ONLYR')
+$('lr').onclick=()=>write('LR')
+$('sll').onclick=()=>write('SLL')
+$('slr').onclick=()=>write('SLR')
+$('kb').onclick=()=>{
+ if(active){reset();return}
+ keyboardOnly=active=true;$('kb').textContent='停止键盘转发';$('kb').blur()
+}
+$('mode').onclick=()=>{if(active)reset();else document.body.requestPointerLock()}
+document.onpointerlockchange=()=>{if(document.pointerLockElement){active=true;$('mode').textContent='Esc 退出'}else reset()}
+window.onblur=reset
+window.onkeydown=e=>{
+ const shortcut={F6:'m0',F7:'m1',F8:'m2',F9:'center'}[e.code]
+ if(shortcut&&writer&&!$('controls').disabled&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+  e.preventDefault();if(!e.repeat&&!$(shortcut).disabled)$(shortcut).onclick()
+  return
+ }
+ if(e.code==='Escape'&&active){reset();return}if(active&&(map[e.code]||['KeyW','KeyA','KeyS','KeyD'].includes(e.code))){e.preventDefault();down.add(e.code)}}
+window.onkeyup=e=>down.delete(e.code)
+window.onmousemove=e=>{if(active&&!keyboardOnly){mx+=e.movementX;my-=e.movementY}}
+window.onmousedown=e=>{if(active&&!keyboardOnly&&[0,2].includes(e.button))down.add('Mouse'+e.button)}
+window.onmouseup=e=>{if(active&&!keyboardOnly&&[0,2].includes(e.button))down.delete('Mouse'+e.button)}
+window.oncontextmenu=e=>{if(active&&!keyboardOnly)e.preventDefault()}
+for(const [code,[name]] of Object.entries(map)){
+ const b=document.createElement('button');b.disabled=true;b.innerHTML=name+'<small>'+code.replace('Key','')+'</small>'
+ b.onpointerdown=e=>{if(!active){b.setPointerCapture(e.pointerId);down.add(code)}}
+ b.onlostpointercapture=()=>down.delete(code)
+ $('keys').append(b);buttons.set(code,b)
+}
+setInterval(()=>{if(writer&&!busy&&$('trace').open&&!$('controls').disabled&&motionMode)write('MOTION')},100)
+setInterval(()=>{if(writer&&!busy)write('?')},1250)
+setInterval(()=>{
+ let mask=0,left=0
+ for(const [k,b] of buttons){let primary=motionMode===1&&nativeSwap?'KeyQ':'KeyE'
+ let on=down.has(k)||((k==='KeyQ'||k==='KeyE')&&down.has(k===primary?'Mouse0':'Mouse2'));b.classList.toggle('active',on);if(on){if(map[k][2])left|=map[k][1];else mask|=map[k][1]}}
+ const axis=(m,p,n)=>Math.round(Math.min(1500,Math.max(-1500,m*Number($('gain').value)+1350*(down.has(p)-down.has(n)))))
+ if(!stream){mx=my=0;return}
+ if(busy)return
+ const raw=n=>Math.min(32767,Math.max(-32767,Math.round(n)))
+ const dx=raw(mx),dy=raw(-my)
+ const move=motionMode!==0&&(dx||dy)
+ let x=motionMode?0:axis(mx,'',''),y=motionMode?0:axis(my,'','');mx=my=0
+ const lx=axis(0,'KeyD','KeyA'),ly=axis(0,'KeyW','KeyS')
+ const pressed=!!(mask||left||x||y||lx||ly)
+ if(stream&&!busy&&(pressed||last||move)){
+  write(['D',left.toString(16),lx,ly,mask.toString(16),x,y].join(' ')+(move?'\nMOVE '+dx+' '+dy:''))
+  last=pressed
+ }
+},16)
+</script></html>

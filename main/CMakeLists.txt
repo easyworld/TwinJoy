@@ -1,0 +1,2 @@
+idf_component_register(SRCS "main.c" INCLUDE_DIRS "." PRIV_REQUIRES bt nvs_flash esp_timer mbedtls esp_driver_usb_serial_jtag)
+target_link_options(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=r_llm_is_dev_connected")
