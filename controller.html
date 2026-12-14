@@ -664,7 +664,7 @@ $('open').onclick=async()=>{
  if(!navigator.serial)return notice('此浏览器无法访问串口，请在桌面版 Edge 或 Chrome 打开此文件。')
  opening=true;enable()
  try{
-  port=await navigator.serial.requestPort({filters:[{usbVendorId:0x303a,usbProductId:0x1001}]})
+  port=await navigator.serial.requestPort({filters:[{usbVendorId:0x303a,usbProductId:0x1001},{usbVendorId:0x1a86,usbProductId:0x55d3}]})
   await port.open({baudRate:115200,bufferSize:8192})
   writer=port.writable.getWriter();reader=port.readable.getReader()
   opening=false;notice('正在读取固件配置…');statusUI();reading=readLoop(reader);send('?')

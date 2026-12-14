@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// ESP32-C3/S3 port of desktopsetup/XD2Joy 38e3a59, dual experimental, Dec 2026.
+// ESP32-C3/S3/C6 port of desktopsetup/XD2Joy 38e3a59, dual experimental, Dec 2026.
 #include <stdio.h>
+#if CONFIG_IDF_TARGET_ESP32C6 && CONFIG_ESP_CONSOLE_UART_DEFAULT
+#include "driver/uart.h"
+#include "driver/uart_vfs.h"
+#define TWINJOY_UART 1
+#endif
 #include "driver/usb_serial_jtag.h"
 #include "driver/usb_serial_jtag_vfs.h"
 #include <string.h>
@@ -66,7 +71,7 @@ static nvs_handle_t nv;
 static int gap(struct ble_gap_event *e,void *arg);
 static int adv=-1,prefer=0;
 static int64_t rotate_at,restart_at;
-#include "btdm_identity.h"
+#include "controller_identity.h"
 static int install_key(ble_addr_t peer,const uint8_t *ltk){
     struct ble_store_value_sec sec={.peer_addr=peer,.key_size=16,
         .ltk_present=1,.authenticated=1,.sc=1};
@@ -364,18 +369,30 @@ static void service_side(side_t *j,int64_t now){
         if(j->next_us<=now)j->next_us=now+period;
     }
 }
-static void input_tick(struct ble_npl_event *ev){
-    static char line[96];
-    static unsigned pos;
-    uint8_t buf[64];
-    int count=usb_serial_jtag_read_bytes(buf,sizeof buf,0);
+// Keep partial commands separate if both serial connectors are present.
+typedef struct {char line[96];unsigned pos;} serial_input_t;
+static void parse_serial(serial_input_t *in,const uint8_t *buf,int count){
+    char *line=in->line;
+    unsigned pos=in->pos;
     for(int i=0;i<count;i++){
         if(buf[i]=='\n'||buf[i]=='\r'){
             line[pos]=0;
             if(pos) serial_line(line);
             pos=0;
-        }else if(pos<sizeof(line)-1) line[pos++]=buf[i];
+        }else if(pos<sizeof(in->line)-1) line[pos++]=buf[i];
     }
+    in->pos=pos;
+}
+static void input_tick(struct ble_npl_event *ev){
+    uint8_t buf[64];
+    static serial_input_t usb_input;
+    int count=usb_serial_jtag_read_bytes(buf,sizeof buf,0);
+    if(count>0)parse_serial(&usb_input,buf,count);
+#if TWINJOY_UART
+    static serial_input_t uart_input;
+    count=uart_read_bytes(UART_NUM_0,buf,sizeof buf,0);
+    if(count>0)parse_serial(&uart_input,buf,count);
+#endif
     int64_t now=esp_timer_get_time();
 
     hid_poll(now);
@@ -405,6 +422,10 @@ static void host_task(void *arg){
 }
 void app_main(void){
     setvbuf(stdout,NULL,_IONBF,0);
+#if TWINJOY_UART
+    ESP_ERROR_CHECK(uart_driver_install(UART_NUM_0,1024,4096,0,NULL,0));
+    uart_vfs_dev_use_driver(UART_NUM_0);
+#endif
     usb_serial_jtag_driver_config_t usb={.tx_buffer_size=4096,.rx_buffer_size=1024};
     ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&usb));
     usb_serial_jtag_vfs_use_driver();

@@ -4,7 +4,7 @@ p=pathlib.Path(__file__).resolve().parents[1]/'controller.html'
 mock="""window.out=[]
 let mockReader
 window.inject=l=>mockReader.enqueue(new TextEncoder().encode(l+'\\n'))
-Object.defineProperty(navigator,'serial',{value:{requestPort:async()=>({
+Object.defineProperty(navigator,'serial',{value:{requestPort:async options=>(window.requestedPorts=options.filters,{
  open:async()=>{},close:async()=>{},
  writable:new WritableStream({write(a){out.push(new TextDecoder().decode(a).trim())}}),
  readable:new ReadableStream({start(c){mockReader=c}})
@@ -32,6 +32,7 @@ with sync_playwright() as w:
  t.evaluate('l=>inject(l)',sample)
  t.wait_for_timeout(130)
  assert t.inner_text('#usb')=='ESP32-C3 已连接'
+ assert t.evaluate('requestedPorts.map(f=>[f.usbVendorId,f.usbProductId])')==[[0x303a,0x1001],[0x1a86,0x55d3]]
  assert t.inner_text('#version')=='固件 v1.0'
  t.set_viewport_size({'width':390,'height':844})
  t.set_viewport_size({'width':1366,'height':768})

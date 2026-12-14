@@ -19,17 +19,17 @@ TwinJoy 让 Switch 2 把同一块开发板识别为左、右两只 Joy-Con 2。�
 
 | 项目 | 要求 |
 | --- | --- |
-| 开发板 | ESP32-C3 或 ESP32-S3（实验支持），至少 4 MiB 闪存，带原生 USB Serial/JTAG 接口 |
-| USB 连接 | 支持数据传输的 USB 线。带多个接口的开发板请连接原生 USB 口 |
+| 开发板 | ESP32-C3、ESP32-S3 或 ESP32-C6，至少 4 MiB 闪存 |
+| USB 连接 | 支持数据传输的 USB 线。C3 和 S3 使用原生 USB 口。C6 也支持 CH343 转接的 UART0 |
 | 控制台 | 支持 Web Serial 的桌面版 Chrome 或 Microsoft Edge |
 | 蓝牙直连 | 支持低功耗蓝牙 HID 的键盘或鼠标，每类可配对一台 |
-| 从源码构建 | ESP-IDF **6.1.1**，目标芯片 `esp32c3` 或 `esp32s3` |
+| 从源码构建 | ESP-IDF **6.1.1**，目标芯片 `esp32c3`、`esp32s3` 或 `esp32c6` |
 
 ## 硬件路线图
 
 - [x] **ESP32-C3**　支持单芯片双手柄、蓝牙键鼠直连和网页控制。
 - [x] **ESP32-S3（实验支持）**　支持双手柄、蓝牙鼠标直连和网页控制，需从本分支源码构建。
-- [ ] **ESP32-C6**　计划适配双手柄连接和蓝牙键鼠直连。
+- [x] **ESP32-C6（实验支持）**　支持双手柄、蓝牙鼠标直连和网页控制，需从本分支源码构建。
 
 GitHub Releases 中的预编译固件仅适用于 ESP32-C3。请勿将 C3 镜像写入 S3 或 C6。
 
@@ -65,6 +65,14 @@ idf.py -p PORT flash
 ```
 
 若原固件把 USB 口配置成其他设备，可按住 BOOT，短按并松开 RESET 后再松开 BOOT，等待系统识别串口。首次烧录后若仍处于下载模式，松开 BOOT 并按一次 RESET。
+
+**ESP32-C6（实验支持）**　使用本分支的固件和控制页。连接 CH343 串口或原生 USB 口，一次只用一个接口。默认布局与 C3、S3 一致。首次烧录前请备份原板并确认可覆盖旧应用和分区表。
+
+```sh
+idf.py set-target esp32c6
+idf.py build
+idf.py -p PORT -b 460800 flash
+```
 
 ### 2. 连接主机
 
@@ -124,7 +132,7 @@ idf.py -p PORT flash
 
 **浏览器里找不到开发板？**
 
-确认使用原生 USB 口和数据线，关闭其他占用串口的程序或控制页。控制台只列出 USB 标识为 `303a:1001` 的设备。
+确认使用数据线，并关闭其他占用串口的程序或控制页。控制台列出原生 USB Serial/JTAG（`303a:1001`）和 CH343（`1a86:55d3`）。若列表中有多块设备，请按实际端口选择。
 
 **切换鼠标通道后，手柄为什么会短暂断开？**
 
@@ -132,7 +140,9 @@ idf.py -p PORT flash
 
 ## 参与开发
 
-固件入口在 [main/main.c](main/main.c)，蓝牙键鼠和映射由 [hid_host.h](main/hid_host.h) 处理，鼠标与体感算法在 [motion.h](main/motion.h)。网页与固件通过[串口协议](SERIAL.md)通信。双手柄实现依赖 [C3 和 S3 的蓝牙控制器内部接口](main/btdm_identity.h)，源码会检查目标芯片和 ESP-IDF 版本。
+固件入口在 [main/main.c](main/main.c)，蓝牙键鼠和映射由 [hid_host.h](main/hid_host.h) 处理，鼠标与体感算法在 [motion.h](main/motion.h)。网页与固件通过[串口协议](SERIAL.md)通信。双手柄依赖蓝牙控制器内部接口，源码会检查目标芯片和 ESP-IDF 版本。参见 [C3 与 S3 的适配代码](main/btdm_identity.h)和 [C6 的适配代码](main/c6_identity.h)。
+
+C6 使用独立的蓝牙控制器库。[构建脚本](tools/c6_controller.py)会核对 ESP-IDF 6.1.1 中 `libble_app.a` 的 SHA-256，在构建目录生成副本，接入双手柄身份判断，并允许主机以 5 ms 间隔回连。该间隔低于常规 BLE 最小连接间隔。脚本不改动已安装的 ESP-IDF，库版本不匹配时会停止构建。
 
 欢迎提交 Issue 或 Pull Request。反馈问题时，请附上开发板型号、固件版本、输入方式和复现步骤。提交日志前请移除配对码和设备地址。
 
