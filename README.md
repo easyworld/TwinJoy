@@ -4,7 +4,7 @@
 
 TwinJoy 让 Switch 2 把同一块开发板识别为左、右两只 Joy-Con 2。你可以把蓝牙键鼠直接配对到开发板，也可以用电脑上的浏览器转发输入。两种方式可以混用，例如让鼠标直连开发板，用笔记本键盘控制移动。
 
-[快速开始](#快速开始) · [下载源码和控制页](https://github.com/easyworld/TwinJoy/archive/refs/heads/main.zip) · [默认键位](#默认键位) · [串口协议](SERIAL.md) · [测试与验收](TESTING.md) · [更新日志](CHANGELOG.md) · [许可证](LICENSE)
+[下载固件](#固件下载) · [快速开始](#快速开始) · [下载完整项目](https://github.com/easyworld/TwinJoy/archive/refs/heads/main.zip) · [默认键位](#默认键位) · [串口协议](SERIAL.md) · [测试与验收](TESTING.md) · [更新日志](CHANGELOG.md) · [许可证](LICENSE)
 
 ![TwinJoy 手柄总览，左侧为可交互的双手柄，右侧为鼠标模式与灵敏度设置](docs/images/preview.png)
 
@@ -15,15 +15,20 @@ TwinJoy 让 Switch 2 把同一块开发板识别为左、右两只 Joy-Con 2。�
 - **本地控制台**　打开一个 HTML 文件即可配对设备、拖动摇杆、查看按键和运动轨迹，无需部署服务。
 - **按游戏保存配置**　在浏览器中保存多套方案，把常用的一套写入开发板。使用蓝牙直连时，配置完成后只需为开发板供电。
 
-## 支持的开发板
+## 固件下载
 
-三款芯片共用 [controller.html](controller.html)。请按开发板选择构建目标和 USB 接口，固件不能跨芯片混刷。
+按开发板型号选择一行。首次安装下载 **完整镜像**，已使用 TwinJoy 标准分区布局的开发板可下载 **升级镜像**。每次只需烧录一个文件，无需编译。
 
-| 芯片 | 支持状态 | 构建目标 | 连接电脑 |
-| --- | --- | --- | --- |
-| ESP32-C3 | 稳定版 | `esp32c3` | 原生 USB Serial/JTAG |
-| ESP32-S3 | 稳定版 | `esp32s3` | 原生 USB Serial/JTAG |
-| ESP32-C6 | 实验支持 | `esp32c6` | CH343 转 UART0 或原生 USB Serial/JTAG |
+| 芯片 | 支持状态 | 首次安装 · `0x0` | 仅升级应用 · `0x10000` | 连接电脑 |
+| --- | --- | --- | --- | --- |
+| ESP32-C3 | 稳定版 | [C3 完整镜像](https://raw.githubusercontent.com/easyworld/TwinJoy/main/firmware/twinjoy-esp32c3-full.bin) | [C3 升级镜像](https://raw.githubusercontent.com/easyworld/TwinJoy/main/firmware/twinjoy-esp32c3-app.bin) | 原生 USB Serial/JTAG |
+| ESP32-S3 | 稳定版 | [S3 完整镜像](https://raw.githubusercontent.com/easyworld/TwinJoy/main/firmware/twinjoy-esp32s3-full.bin) | [S3 升级镜像](https://raw.githubusercontent.com/easyworld/TwinJoy/main/firmware/twinjoy-esp32s3-app.bin) | 原生 USB Serial/JTAG |
+| ESP32-C6 | 实验支持 | [C6 完整镜像](https://raw.githubusercontent.com/easyworld/TwinJoy/main/firmware/twinjoy-esp32c6-full.bin) | [C6 升级镜像](https://raw.githubusercontent.com/easyworld/TwinJoy/main/firmware/twinjoy-esp32c6-app.bin) | CH343 转 UART0 或原生 USB Serial/JTAG |
+
+> [!IMPORTANT]
+> 完整镜像（`-full.bin`）包含引导程序、分区表和应用，写入时会清除 TwinJoy 配对和设置。升级镜像（`-app.bin`）仅用于已有兼容引导程序且 `factory` 分区起始地址为 `0x10000` 的开发板，可保留配对和设置。请勿跨芯片混刷，也不要将升级镜像写到 `0x0`。
+
+三款芯片共用 [controller.html](controller.html)。可在 GitHub 文件页点击 **Download raw file** 保存控制页，或[下载完整项目](https://github.com/easyworld/TwinJoy/archive/refs/heads/main.zip)后解压。离线使用时，镜像和 [SHA-256 校验值](firmware/SHA256SUMS.txt) 均在 [firmware](firmware/) 目录。
 
 - 开发板至少需要 4 MiB 闪存，无需 PSRAM。请使用支持数据传输的 USB 线，一次连接一个串口。
 - 控制台需要支持 Web Serial 的桌面版 Chrome 或 Microsoft Edge。
@@ -35,19 +40,25 @@ TwinJoy 让 Switch 2 把同一块开发板识别为左、右两只 Joy-Con 2。�
 
 已安装当前固件的开发板可以直接[连接主机](#2-连接主机)。首次安装或升级前，先备份板上数据并断开网页串口。
 
-下载并解压[最新源码和控制页](https://github.com/easyworld/TwinJoy/archive/refs/heads/main.zip)，在 ESP-IDF **6.1.1** 命令环境中进入项目根目录。三款芯片使用相同的构建流程。以下以 S3 为例，使用 C3 或 C6 时，请将 `esp32s3` 替换为对应的[构建目标](#支持的开发板)。
+**使用图形烧录工具**　选择与板子匹配的芯片型号和串口，添加下载的一个 `.bin` 文件，按上表填写写入地址。升级时不要勾选整片擦除。
+
+**使用命令行**　在下载目录运行以下命令。请将 `PORT` 替换为实际串口名，如 `COM7` 或 `/dev/ttyACM0`。以下以 S3 为例，C3 和 C6 用户需将芯片参数和文件名中的 `esp32s3` 一并换为 `esp32c3` 或 `esp32c6`。
 
 ```sh
-idf.py set-target esp32s3
-idf.py build
+python -m pip install "esptool>=5,<6"
 ```
 
-将以下命令中的 `PORT` 换成实际串口名，如 `COM7` 或 `/dev/ttyACM0`。根据开发板当前状态选择一条命令。
+首次安装或需要重置设置时，写入完整镜像。
 
-| 场景 | 烧录命令 | 写入内容 |
-| --- | --- | --- |
-| 首次安装，或分区布局不确定 | `idf.py -p PORT -b 460800 flash` | 引导程序、分区表和应用 |
-| 升级 TwinJoy，且引导程序和分区表仍兼容 | `idf.py -p PORT -b 460800 app-flash` | 仅更新应用 |
+```sh
+python -m esptool --chip esp32s3 -p PORT -b 460800 write-flash 0x0 twinjoy-esp32s3-full.bin
+```
+
+仅升级应用时，跳过上面的完整烧录，只执行下方命令。
+
+```sh
+python -m esptool --chip esp32s3 -p PORT -b 460800 write-flash 0x10000 twinjoy-esp32s3-app.bin
+```
 
 若原固件占用了原生 USB 接口，可按住 BOOT，短按并松开 RESET 后再松开 BOOT，等待串口出现。烧录后若仍在下载模式，松开 BOOT 并按一次 RESET。
 
@@ -116,6 +127,18 @@ idf.py build
 **切换鼠标的蓝牙通道后，手柄为什么会短暂断开？**
 
 鼠标上的通道键用于切换连接的设备。切回开发板时，移动鼠标唤醒连接。为接入鼠标，开发板有时需要短暂断开手柄与 Switch 2 的连接。请等手柄自动回连。若主机要求重新组合，回到“更改握法／顺序”页面。
+
+## 从源码构建
+
+下载并解压[主分支源码](https://github.com/easyworld/TwinJoy/archive/refs/heads/main.zip)，在 ESP-IDF **6.1.1** 命令环境中进入项目根目录。选择与开发板对应的目标 `esp32c3`、`esp32s3` 或 `esp32c6`，再构建和烧录。下面以 S3 为例。
+
+```sh
+idf.py set-target esp32s3
+idf.py build
+idf.py -p PORT -b 460800 flash
+```
+
+仅升级兼容布局上的应用时，将最后一条命令中的 `flash` 改为 `app-flash`。
 
 ## 参与开发
 

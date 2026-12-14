@@ -15,6 +15,13 @@
 
 # Firmware, local snapshots and release packages
 *.bin
+# Only distributable application and merged images, never device dumps.
+!/firmware/twinjoy-esp32c3-app.bin
+!/firmware/twinjoy-esp32c3-full.bin
+!/firmware/twinjoy-esp32c6-app.bin
+!/firmware/twinjoy-esp32c6-full.bin
+!/firmware/twinjoy-esp32s3-app.bin
+!/firmware/twinjoy-esp32s3-full.bin
 *.zip
 *.hex
 *.uf2
