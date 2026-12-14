@@ -1,0 +1,196 @@
+import sys,pathlib
+from playwright.sync_api import sync_playwright
+p=pathlib.Path(__file__).resolve().parents[1]/'controller.html'
+mock="""window.out=[]
+let mockReader
+window.inject=l=>mockReader.enqueue(new TextEncoder().encode(l+'\\n'))
+Object.defineProperty(navigator,'serial',{value:{requestPort:async()=>({
+ open:async()=>{},close:async()=>{},
+ writable:new WritableStream({write(a){out.push(new TextDecoder().decode(a).trim())}}),
+ readable:new ReadableStream({start(c){mockReader=c}})
+})}})
+"""
+sample="""BIND 000000000000000000000000000000000000000000000000000000
+MOTION mode=1 mouse=420 gyro=32 accel=1 ix=0 iy=0 swap=1 moves=3067 pointer=2293 desk=5282 rotation=990 x=0 y=0 vx=0 vy=0
+HID-K saved=0 conn=0 enc=0 ready=0 sub=0 rx=0 bad=0 muted=0 gain=44 busy=0
+HID-M saved=1 conn=1 enc=1 ready=1 sub=2 rx=3225 bad=0 muted=0 gain=44 busy=0
+C3-R v1.0 adv=0 bond=1 conn=1 h=4 enc=1 stream=1 us=5000 sent=28166 drop=0 sub=1 paced=147919 enabled=1 dual=2
+C3-L v1.0 adv=0 bond=1 conn=1 h=3 enc=1 stream=1 us=5000 sent=27381 drop=0 sub=1 paced=139048 enabled=1 dual=2"""
+with sync_playwright() as w:
+ b=w.chromium.launch(channel='msedge',headless=True)
+ t=b.new_page(viewport={'width':1366,'height':768})
+ t.set_default_timeout(2500)
+ errors=[]
+ t.on('pageerror',lambda e:(print('ERROR',str(e)),errors.append(e)))
+ t.add_init_script(mock)
+ t.goto(p.as_uri())
+ assert t.title()=='TwinJoy · 双手柄控制台'
+ assert t.inner_text('.brand')=='TwinJoy'
+ assert t.inner_text('#open')=='连接设备'
+ assert 'ESP32' not in t.inner_text('body')
+ t.click('#open')
+ t.evaluate('l=>inject(l)',sample)
+ t.wait_for_timeout(130)
+ assert t.inner_text('#usb')=='ESP32-C3 已连接'
+ assert t.inner_text('#version')=='固件 v1.0'
+ t.set_viewport_size({'width':390,'height':844})
+ t.set_viewport_size({'width':1366,'height':768})
+ assert not errors
+
+
+ do=t.evaluate
+ def cmd(s):
+  t.wait_for_timeout(45)
+  sent=do('out.filter(a=>a!=="?"&&a!=="VIEW")')
+  assert s in sent,(s,sent)
+ def reset():
+  do('out.length=0')
+ def frames():
+  return do('out.filter(a=>a.startsWith("D "))')
+ def stick(i):
+  box=t.locator('#stick'+str(i)).bounding_box()
+  return box['x']+box['width']/2,box['y']+box['height']/2
+ def drag(i,x,y,keep=False):
+  a,b=stick(i);t.mouse.move(a,b);t.mouse.down()
+  t.mouse.move(a+x,b+y,steps=6);t.wait_for_timeout(60)
+  if not keep:t.mouse.up()
+  t.wait_for_timeout(45)
+ reset()
+ t.keyboard.press('j');cmd('D 0 0 0 2 0 0')
+ t.wait_for_timeout(60);assert frames()[-1]=='D 0 0 0 0 0 0'
+ t.focus('#nmg')
+ t.keyboard.press('F8');cmd('MODE 2')
+ t.keyboard.press('F9');cmd('CENTER')
+ t.keyboard.press('F6');cmd('MODE 0')
+ t.keyboard.press('F7');cmd('MODE 1')
+ t.click('#hero header')
+ for key,name in [('3','MODE 2'),('4','CENTER'),('1','MODE 0'),('2','MODE 1')]:
+  reset();t.keyboard.press(key);cmd(name)
+ reset()
+ t.focus('#nmg');t.keyboard.press('j');t.wait_for_timeout(65);assert not frames()
+ t.click('#hero header');t.keyboard.press('Escape')
+ t.keyboard.press('j');t.wait_for_timeout(65);assert not frames()
+ t.click('#kb');t.keyboard.press('k');cmd('D 0 0 0 1 0 0')
+ t.wait_for_timeout(100)
+ print('PASS immediate game shortcuts, numeric focus, keyboard pause, F6-F9 and digits')
+ reset()
+ drag(7,115,0)
+ assert 'D 0 1500 0 0 0 0' in frames() and frames()[-1]=='D 0 0 0 0 0 0',frames()
+ assert not any('80 ' in f for f in frames())
+ reset()
+ drag(15,-95,-95,True)
+ assert frames()[-1]=='D 0 0 0 0 -1061 1061',frames()
+ do("inject('VIEW 0 0 0 0 0 0 0 0 32768 0 0 0')")
+ t.wait_for_timeout(60)
+ assert t.get_attribute('#stick15','transform')!='translate(0 0)'
+ t.mouse.up();t.wait_for_timeout(80)
+ assert frames()[-1]=='D 0 0 0 0 0 0'
+ assert t.get_attribute('#stick15','transform')=='translate(0 0)'
+ reset()
+ drag(7,0,21)
+ assert any(-1400<int(v.split()[3])<-200 for v in frames()),frames()
+ reset()
+ t.click('#stick7');cmd('D 80 0 0 0 0 0')
+ t.wait_for_timeout(110);reset()
+ t.click('#stick15');cmd('D 0 0 0 80 0 0')
+ t.wait_for_timeout(110);reset()
+ t.keyboard.down('w')
+ drag(15,150,0,True)
+ assert frames()[-1]=='D 0 0 1350 0 1500 0',frames()
+ do("window.dispatchEvent(new Event('blur'))");t.wait_for_timeout(40)
+ assert frames()[-1]=='D 0 0 0 0 0 0' and do('!drags.size')
+ t.mouse.up();t.keyboard.up('w');do("window.dispatchEvent(new Event('focus'))")
+ reset()
+ drag(7,100,0,True)
+ do("document.querySelector('[data-key=\"7\"]').dispatchEvent(new PointerEvent('pointercancel',{pointerId:drags.get(7).id}))")
+ t.mouse.up();t.wait_for_timeout(70)
+ assert frames()[-1]=='D 0 0 0 0 0 0' and do('!drags.size')
+ a,bottom=stick(15)
+ t.mouse.move(a,bottom);t.mouse.down(button='right')
+ t.wait_for_timeout(150)
+ assert frames()[-1]=='D 0 0 0 80 0 0'
+ t.mouse.up(button='right');t.wait_for_timeout(80)
+ assert frames()[-1]=='D 0 0 0 0 0 0'
+ reset()
+ t.click('#m1');t.keyboard.press('Enter');cmd('D 0 0 0 40 0 0')
+ t.wait_for_timeout(85)
+ t.click('#mapEdit')
+ t.click('#stick7')
+ assert t.locator('#dialog').is_visible()
+ t.click('#cancel');t.click('#mapEdit')
+ print('PASS left/right drag, proportional output, diagonal clamp, click, release, focus loss, cancellation')
+ reset()
+
+ t.click('#m2');cmd('MODE 2')
+ t.click('#center');cmd('CENTER')
+ t.click('#nav [data-go=scope]')
+ do("inject('VIEW 8 700 400 2 0 0 50 10 32768 0 0 0')")
+ t.wait_for_timeout(80)
+ assert '50' in t.inner_text('#sample')
+ assert t.locator('[data-key="8"].press').count()==1
+ t.click('#nav [data-go=home]')
+ t.click('#m0');cmd('MODE 0')
+ assert do("pcMode==='kb'")
+ t.keyboard.down('j');t.keyboard.down('w');cmd('D 0 0 1350 2 0 0');t.keyboard.up('j');t.keyboard.up('w');t.keyboard.press('Escape');cmd('D 0 0 0 0 0 0')
+ t.click('[data-key="8"]');cmd('D 0 0 0 2 0 0')
+ t.keyboard.press('F7');cmd('MODE 1')
+ t.click('#lr');cmd('LR')
+ t.click('#nav [data-go=keys]');t.select_option('#mapping select:first-of-type >> nth=2',value='9')
+ cmd('BIND 000009'+'0'*48)
+ t.click('[data-source="2"]')
+ t.locator('#mapping button').nth(8).click()
+ t.keyboard.press('p')
+ assert do("pc.codes[8]")== 'KeyP'
+ t.click('#nav [data-go=profiles]')
+ t.fill('#profileName','测试方案');t.click('#create button')
+ t.click('#list button:first-of-type')
+ t.click('#save');cmd('SAVE')
+ do("inject('MOTION_SAVE ESP_OK')");t.wait_for_timeout(80)
+ assert not do('dirty')
+ t.click('#nav [data-go=ble]');t.click('#scan');cmd('SCAN')
+ do("inject('DEVICE 4 -36 962 Test mouse\\nHID SCAN END')");t.click('#linkM');cmd('LINK M 4')
+ t.click('#mute2');cmd('MUTE')
+ t.click('#open')
+ t.wait_for_timeout(50)
+ assert not do('online')
+ assert not errors
+ print('PASS mock')
+ t.click('#open')
+ t.evaluate('l=>inject(l)',sample)
+ t.wait_for_timeout(100)
+ assert do("online && ready.L && ready.R")
+ t.click('#nav [data-go=home]')
+ t.click('#mapEdit')
+ t.click('[data-key="10"]')
+ t.select_option('#dialog select',value='2')
+ t.click('#ok')
+ cmd('BIND 00000b'+'0'*48)
+ t.click('#mapEdit')
+ t.evaluate("inject('C3-R v1.0 bond=1 conn=0 enc=0 stream=0 sub=0 enabled=0')")
+ t.wait_for_timeout(50)
+ assert t.is_disabled('#m2')
+ t.click('#open')
+ t.click('#open')
+ t.evaluate('l=>inject(l)',sample.partition('\n')[2].replace("v1.0","v0.9"))
+ t.wait_for_timeout(100)
+ assert do('online && !extended')
+ t.click('#m2')
+ t.click('#nav [data-go=keys]')
+ t.click('[data-source="0"]')
+ assert t.locator('#mapping select').first.is_disabled()
+ t.click('#open')
+ assert not errors
+ print('PASS reconnect + quick mapping + single hand + v0.9 fallback')
+
+ for chip in ['C6','S3']:
+  t.click('#open')
+  t.evaluate('l=>inject(l)',sample.replace('C3-',chip+'-'))
+  t.wait_for_timeout(100)
+  assert t.inner_text('#usb')=='ESP32-'+chip+' 已连接'
+  assert t.inner_text('.brand')=='TwinJoy'
+  t.click('#open')
+  t.wait_for_timeout(60)
+  assert 'ESP32' not in t.inner_text('body')
+ assert not errors
+ print('PASS brand, disconnected state and model label fixtures')
+ b.close()

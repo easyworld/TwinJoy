@@ -74,6 +74,23 @@ static void report_status(void){
     }
 }
 static int bound(int v){return v>1350?1350:v< -1350?-1350:v;}
+// TwinJoy. 0 follows mode, 1..20 select a target, 21 suppresses it.
+static uint8_t binds[27];
+static uint16_t observed[2];
+static int64_t viewed;
+static const uint16_t masks[20]={8,1,4,2,16,32,64,128,2,1,8,4,16,32,64,128,32768,16384,256,4096};
+static const uint8_t usages[20]={82,81,80,79,21,0,42,10,13,14,24,12,20,8,40,9,29,27,11,6};
+static void mapped(int src,bool left,uint16_t *buttons){
+    int dest=binds[src];
+    if(!dest){
+        if(src<7){
+            static const uint8_t defaults[]={14,13,16,10,9,11,12};
+            dest=defaults[src];
+            if(src<2 && mode==MODE_MOUSE && swap_mouse)dest=13+src;
+        }else dest=src-6;
+    }
+    if(dest<=20 && left==(dest<=8))*buttons|=masks[dest-1];
+}
 static void hid_mix(bool left,uint16_t *buttons,int *x,int *y,int64_t now){
     if(muted)return;
     int a=0,b=0;
@@ -82,44 +99,62 @@ static void hid_mix(bool left,uint16_t *buttons,int *x,int *y,int64_t now){
         if(!l->ready || !l->secured)continue;
         for(int k=0;k<l->count;k++){
             endpoint_t *in=l->in+k;
-            if(left && (in->mods&0x22))*buttons|=32;
+            if(in->mods&0x22)mapped(12,left,buttons);
             for(int u=0;u<6;u++){
                 uint8_t key=in->keys[u];
+                if(!key)continue;
                 if(left){
-                    switch(key){
-                        case 26:b+=1200;break; case 22:b-=1200;break;
-                        case 4:a-=1200;break; case 7:a+=1200;break;
-                        case 81:*buttons|=1;break;case 79:*buttons|=2;break;
-                        case 80:*buttons|=4;break;case 82:*buttons|=8;break;
-                        case 21:*buttons|=16;break; case 42:*buttons|=64;break;
-                        case 10:*buttons|=128;break;
-                    }
-                }else{
-                    switch(key){
-                        case 14:*buttons|=1;break; case 13:*buttons|=2;break;
-                        case 12:*buttons|=4;break; case 24:*buttons|=8;break;
-                        case 20:*buttons|=16;break; case 8:*buttons|=32;break;
-                        case 40:*buttons|=64;break; case 9:*buttons|=128;break;
-                        case 11:*buttons|=256;break; case 6:*buttons|=4096;break;
-                        case 29:*buttons|=32768;break;case 27:*buttons|=16384;break;
-                    }
+                    if(key==26)b+=1200;
+                    if(key==22)b-=1200;
+                    if(key==4)a-=1200;
+                    if(key==7)a+=1200;
                 }
+                for(int t=0;t<20;t++)if(usages[t]==key)mapped(7+t,left,buttons);
             }
-            if(!left){
-                if(in->buttons&1)*buttons|=(mode==MODE_MOUSE && swap_mouse)?16:32;
-                if(in->buttons&2)*buttons|=(mode==MODE_MOUSE && swap_mouse)?32:16;
-                if(in->buttons&4)*buttons|=128;
-                if(in->buttons&8)*buttons|=1;
-                if(in->buttons&16)*buttons|=2;
-            }
+            for(int t=0;t<5;t++)if(in->buttons&(1<<t))mapped(t,left,buttons);
         }
-        if(!left){
-            if(mode==MODE_STICK && now<l->until){a+=l->mx;b+=l->my;}
-            if(now<l->wheel_until)*buttons|=l->wheel>0?8:4;
-        }
+        if(!left && mode==MODE_STICK && now<l->until){a+=l->mx;b+=l->my;}
+        if(now<l->wheel_until)mapped(l->wheel>0?5:6,left,buttons);
     }
     if(a)*x=bound(a);
     if(b)*y=bound(b);
+}
+static void bind_status(void){
+    char buf[55];
+    for(int i=0;i<27;i++)snprintf(buf+2*i,3,"%02x",binds[i]);
+    printf("BIND %s\n",buf);
+}
+static bool twin_line(const char *line){
+    if(!strcmp(line,"VIEW")){
+        int64_t now=esp_timer_get_time();
+        int x[2]={0},y[2]={0};uint16_t key[2]={0};
+        for(int i=0;i<2;i++){
+            if(now<pad[i].release_us && pad[i].streaming){
+                key[i]=pad[i].keys;x[i]=pad[i].dx;y[i]=pad[i].dy;
+            }
+            hid_mix(i==1,key+i,x+i,y+i,now);
+            if(now-viewed<180000)key[i]|=observed[i];
+            observed[i]=0;
+        }
+        viewed=now;
+        bool rot=mode==MODE_GYRO && jm_live;
+        printf("VIEW %u %d %d %u %d %d %d %d %d %d %d %d\n",
+          key[1],x[1],y[1],key[0],x[0],y[0],
+          rot?-last_rate_x:last_x,rot?-last_rate_y:last_y,
+          rot?(int)(jm_t[0]>>15):32768,rot?(int)(jm_t[1]>>15):0,
+          rot?(int)(jm_t[2]>>15):0,rot?(int)(jm_t[3]>>15):0);
+    }else if(!strcmp(line,"BIND"))bind_status();
+    else if(!strncmp(line,"BIND ",5)){
+        uint8_t tmp[27];
+        if(strlen(line)!=59 || strspn(line+5,"0123456789abcdefABCDEF")!=54){puts("BIND_ERR length");return true;}
+        for(int i=0;i<27;i++){
+            unsigned b;
+            if(sscanf(line+5+2*i,"%2x",&b)!=1||b>21){puts("BIND_ERR range");return true;}
+            tmp[i]=b;
+        }
+        memcpy(binds,tmp,sizeof binds);bind_status();
+    }else return false;
+    return true;
 }
 static void decode(peripheral_t *d,uint16_t handle,struct os_mbuf *om){
     link_t *l=&d->link;

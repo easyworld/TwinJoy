@@ -16,6 +16,9 @@ static void motion_set(int m){
     motion_status();
 }
 static void motion_load(void){
+    size_t size=sizeof binds;
+    if(nvs_get_blob(nv,"twinbind",binds,&size)!=ESP_OK || size!=sizeof binds)memset(binds,0,sizeof binds);
+    for(unsigned i=0;i<sizeof binds;i++)if(binds[i]>21)binds[i]=0;
     motion_settings_t cfg;
     size_t n=sizeof cfg;
     mouse_gain=420;accel_on=true;swap_mouse=true;
@@ -44,6 +47,7 @@ static bool motion_line(const char *line){
         motion_settings_t cfg={1,mode,mouse_gain,jm_gain,gain,
             accel_on|(invert_x<<1)|(invert_y<<2)|(swap_mouse<<3)};
         esp_err_t rc=nvs_set_blob(nv,"motion",&cfg,sizeof cfg);
+        if(!rc)rc=nvs_set_blob(nv,"twinbind",binds,sizeof binds);
         if(!rc)rc=nvs_commit(nv);
         printf("MOTION_SAVE %s\n",esp_err_to_name(rc));
     }else return false;

@@ -1,9 +1,9 @@
-# TwinJoy v0.9 · ESP32-C3
+# TwinJoy v1.0 · ESP32-C3
 
-此标签从本地归档的 v0.9 源码导入。可下载[本版固件与控制页](https://github.com/easyworld/TwinJoy/releases/tag/v0.9)，或查阅[当前项目说明](https://github.com/easyworld/TwinJoy#readme)。
+此标签从本地归档的 v1.0 源码导入。可下载[本版固件与控制页](https://github.com/easyworld/TwinJoy/releases/tag/v1.0)，或查阅[当前项目说明](https://github.com/easyworld/TwinJoy#readme)。
 
-- 在一块 ESP32-C3 上模拟左右 Joy-Con 2，支持蓝牙键鼠直连和网页串口控制。
-- 提供右摇杆、原生鼠标和陀螺仪模拟三种鼠标模式。此版本的控制页沿用 XD2Joy Motion 名称。
+- 启用 TwinJoy 名称，重做双手柄控制台，支持鼠标拖动摇杆和保存游戏方案。
+- 增加直连输入状态回传、按键高亮和 27 项直连映射，可在网页中改键并保存到开发板。
 
 ## 安装
 

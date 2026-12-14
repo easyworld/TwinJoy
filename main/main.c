@@ -323,11 +323,12 @@ static int gap(struct ble_gap_event *e,void *arg){
 #include "hid_host.h"
 #include "motion_control.h"
 static void status(void){
+    bind_status();
     motion_status();
     report_status();
     for(int i=0;i<2;i++){
         side_t *j=&pad[i];
-        printf("C3-%c v0.9 adv=%d bond=%d conn=%d h=%d enc=%d stream=%d us=%u sent=%u drop=%u sub=%d paced=%u enabled=%d dual=%u\n",
+        printf("C3-%c v1.0 adv=%d bond=%d conn=%d h=%d enc=%d stream=%d us=%u sent=%u drop=%u sub=%d paced=%u enabled=%d dual=%u\n",
             i?'L':'R',adv==i && ble_gap_adv_active(),j->bonded,ONLINE(j),j->conn,
             j->encrypted,j->streaming,j->interval*1250,j->reports,j->dropped,j->subscribed,j->skipped,j->enabled,same_peer);
     }
@@ -338,7 +339,7 @@ static void input(side_t *j,unsigned buttons,int x,int y,int ms){
     j->release_us=esp_timer_get_time()+ms*1000;
 }
 static void serial_line(const char *line){
-    if(motion_line(line)||hid_line(line))return;
+    if(twin_line(line)||motion_line(line)||hid_line(line))return;
     if(!strcmp(line,"?")){status();return;}
     if(!strcmp(line,"LR")){
         if(pad[0].subscribed && pad[1].subscribed){
@@ -383,6 +384,7 @@ static void service_side(side_t *j,int64_t now){
         }else memcpy(r,REAL_REPORTS[mode==MODE_STICK?12+j->seq%(REPORT_COUNT-12):25+j->seq%13],sizeof r);
         int x=j->dx,y=j->dy;uint16_t mask=j->keys;
         hid_mix(j->left,&mask,&x,&y,now);
+        if(now-viewed<180000)observed[j->left]|=mask;
         r[0]=j->seq++;r[1]=0x20;r[2]=mask;r[3]=mask>>8;r[4]=7;
         uint32_t stick=((j->left?2081:2124)+x)|(((j->left?2088:1960)+y)<<12);
         r[5]=stick;r[6]=stick>>8;r[7]=stick>>16;
