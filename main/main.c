@@ -328,7 +328,7 @@ static void status(void){
     report_status();
     for(int i=0;i<2;i++){
         side_t *j=&pad[i];
-        printf("C3-%c v1.0 adv=%d bond=%d conn=%d h=%d enc=%d stream=%d us=%u sent=%u drop=%u sub=%d paced=%u enabled=%d dual=%u\n",
+        printf("C3-%c v1.1 adv=%d bond=%d conn=%d h=%d enc=%d stream=%d us=%u sent=%u drop=%u sub=%d paced=%u enabled=%d dual=%u\n",
             i?'L':'R',adv==i && ble_gap_adv_active(),j->bonded,ONLINE(j),j->conn,
             j->encrypted,j->streaming,j->interval*1250,j->reports,j->dropped,j->subscribed,j->skipped,j->enabled,same_peer);
     }
@@ -399,7 +399,7 @@ static void service_side(side_t *j,int64_t now){
     }
 }
 static void input_tick(struct ble_npl_event *ev){
-    static char line[64];
+    static char line[96];
     static unsigned pos;
     uint8_t buf[64];
     int count=usb_serial_jtag_read_bytes(buf,sizeof buf,0);

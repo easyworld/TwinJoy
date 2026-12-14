@@ -1,0 +1,24 @@
+# TwinJoy 更新日志
+
+[项目首页](README.md) · [所有版本](https://github.com/easyworld/TwinJoy/releases)
+
+## [v1.1](https://github.com/easyworld/TwinJoy/releases/tag/v1.1)
+
+- 左右手柄的 SL、SR 可分别操作和改键。左侧默认使用 `V` 和 `B`，右侧继续使用 `Z` 和 `X`。
+- 直连映射扩展为 29 项，兼容旧版 27 项写入。旧配置可继续使用，短写入会保留新增的两项映射。
+
+## [v1.0](https://github.com/easyworld/TwinJoy/releases/tag/v1.0)
+
+- 启用 TwinJoy 名称，重做双手柄控制台，支持鼠标拖动摇杆和保存游戏方案。
+- 增加直连输入状态回传、按键高亮和 27 项直连映射，可在网页中改键并保存到开发板。
+
+## [v0.9](https://github.com/easyworld/TwinJoy/releases/tag/v0.9)
+
+- 在一块 ESP32-C3 上模拟左右 Joy-Con 2，支持蓝牙键鼠直连和网页串口控制。
+- 提供右摇杆、原生鼠标和陀螺仪模拟三种鼠标模式。此版本的控制页沿用 XD2Joy Motion 名称。
+
+## 回退版本
+
+1. 从上方对应版本的发布页下载完整包，保留当前固件和配置的备份。
+2. 确认开发板是 ESP32-C3，已有兼容的引导程序和分区表，且 `factory` 应用分区从 `0x10000` 开始。断开网页串口，按[升级步骤](README.md#1-安装固件)写入目标版本的应用镜像，命令中的文件名换成包内的 `.bin` 文件名。
+3. 用同一包内的 `controller.html` 连接开发板。旧版固件可能无法识别新版新增的映射，详情见[串口协议](SERIAL.md#直连映射)。

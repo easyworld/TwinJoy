@@ -193,4 +193,50 @@ with sync_playwright() as w:
   assert 'ESP32' not in t.inner_text('body')
  assert not errors
  print('PASS brand, disconnected state and model label fixtures')
+
+ t.click('#open')
+ modern=sample.replace('v1.0','v1.1').replace('BIND ','BIND 0000')
+ t.evaluate('l=>inject(l)',modern)
+ t.wait_for_timeout(150)
+ assert do('extended && boardInputs===29')
+ assert do("(()=>{let p={codes:[...codes.slice(0,20)]};p.codes[2]='KeyV';upgradePC(p);return p.codes[2]==='KeyV' && p.codes[21]==='KeyB'})()")
+ t.click('#nav [data-go=home]')
+ if not do('keyboardWanted'):t.click('#kb')
+ # Right and left rail targets share masks but occupy separate halves.
+ for i,k,l,r in [(20,'v','8000','0'),(21,'b','4000','0'),(16,'z','0','8000'),(17,'x','0','4000')]:
+  for method in ['click','key']:
+   reset()
+   if method=='key':t.keyboard.press(k)
+   else:t.click('[data-key="'+str(i)+'"]')
+   cmd('D '+l+' 0 0 '+r+' 0 0')
+   t.wait_for_timeout(100)
+   assert frames()[-1]=='D 0 0 0 0 0 0'
+  do('l=>inject(l)','VIEW '+str(int(l,16))+' 0 0 '+str(int(r,16))+' 0 0 0 0 32768 0 0 0')
+  t.wait_for_timeout(50)
+  assert do("Array.from(document.querySelectorAll('.rail.press')).map(b=>+b.dataset.key)")==[i]
+ t.keyboard.down('v');t.keyboard.down('b');cmd('D c000 0 0 0 0 0')
+ t.keyboard.up('v');t.keyboard.up('b');t.wait_for_timeout(80)
+ t.click('#sll');cmd('SLL')
+ t.click('#slr');cmd('SLR')
+ t.click('#mapEdit')
+ t.click('[data-key="20"]');t.select_option('#dialog select',value='0');t.click('#ok');cmd('BIND 16'+'0'*56)
+ t.click('[data-key="21"]');t.select_option('#dialog select',value='1');t.click('#ok');cmd('BIND 1617'+'0'*54)
+ t.click('#mapEdit')
+ t.click('#nav [data-go=keys]')
+ t.click('[data-source="1"]')
+ assert t.locator('#mapping select').count()==22
+ t.locator('#mapping select').nth(20).select_option('23');cmd('BIND 1617'+'0'*50+'1700')
+ t.locator('#mapping select').nth(21).select_option('21');cmd('BIND 1617'+'0'*50+'1715')
+ t.click('[data-source="2"]')
+ assert t.locator('#mapping button').count()==22
+ t.locator('#mapping select').first.select_option('22')
+ assert do("mouseTarget(pc.mouse[0],0)===20 && mouseTarget(17,0)===16 && destIndex(23)===21")
+ t.locator('#mapping button').nth(21).click();t.keyboard.press('m')
+ t.click('#nav [data-go=home]')
+ t.keyboard.press('m');cmd('D 4000 0 0 0 0 0')
+ assert do("(()=>{let p={codes:[...codes.slice(0,20)]};p.codes[0]='KeyV';upgradePC(p);return p.codes[0]==='KeyV' && new Set(p.codes).size===22})()")
+ print('PASS v1.1 left/right buttons, independent masks, direct bindings, override, keyboard migration')
+
+ assert not errors
+ t.click('#open')
  b.close()
