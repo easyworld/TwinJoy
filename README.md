@@ -4,7 +4,7 @@
 
 TwinJoy 让 Switch 2 把同一块开发板识别为左、右两只 Joy-Con 2。你可以把蓝牙键鼠直接配对到开发板，也可以用电脑上的浏览器转发输入。两种方式可以混用，例如让鼠标直连开发板，用笔记本键盘控制移动。
 
-[快速开始](#快速开始) · [下载主分支源码和控制页](https://github.com/easyworld/TwinJoy/archive/refs/heads/main.zip) · [C3 稳定版](https://github.com/easyworld/TwinJoy/releases/tag/v1.1) · [默认键位](#默认键位) · [串口协议](SERIAL.md) · [测试与验收](TESTING.md) · [更新日志](CHANGELOG.md) · [许可证](LICENSE)
+[快速开始](#快速开始) · [下载源码和控制页](https://github.com/easyworld/TwinJoy/archive/refs/heads/main.zip) · [版本发布](https://github.com/easyworld/TwinJoy/releases) · [默认键位](#默认键位) · [串口协议](SERIAL.md) · [测试与验收](TESTING.md) · [更新日志](CHANGELOG.md) · [许可证](LICENSE)
 
 ![TwinJoy 手柄总览，左侧为可交互的双手柄，右侧为鼠标模式与灵敏度设置](docs/images/preview.png)
 
@@ -21,9 +21,9 @@ TwinJoy 让 Switch 2 把同一块开发板识别为左、右两只 Joy-Con 2。�
 
 | 芯片 | 支持状态 | 构建目标 | 连接电脑 |
 | --- | --- | --- | --- |
-| ESP32-C3 | [v1.1 稳定版](https://github.com/easyworld/TwinJoy/releases/tag/v1.1) 或主分支源码 | `esp32c3` | 原生 USB Serial/JTAG |
-| ESP32-S3 | 实验支持，主分支源码 | `esp32s3` | 原生 USB Serial/JTAG |
-| ESP32-C6 | 实验支持，主分支源码 | `esp32c6` | CH343 转 UART0 或原生 USB Serial/JTAG |
+| ESP32-C3 | 稳定版 | `esp32c3` | 原生 USB Serial/JTAG |
+| ESP32-S3 | 稳定版 | `esp32s3` | 原生 USB Serial/JTAG |
+| ESP32-C6 | 实验支持 | `esp32c6` | CH343 转 UART0 或原生 USB Serial/JTAG |
 
 - 开发板至少需要 4 MiB 闪存，无需 PSRAM。请使用支持数据传输的 USB 线，一次连接一个串口。
 - 控制台需要支持 Web Serial 的桌面版 Chrome 或 Microsoft Edge。
@@ -35,10 +35,12 @@ TwinJoy 让 Switch 2 把同一块开发板识别为左、右两只 Joy-Con 2。�
 
 如果开发板已运行 TwinJoy，可直接[连接主机](#2-连接主机)。首次安装前请备份原板数据，完整烧录会覆盖引导程序、分区表和应用。烧录前先断开网页串口。
 
-**从源码安装**　下载并解压[主分支源码](https://github.com/easyworld/TwinJoy/archive/refs/heads/main.zip)，或用 Git 克隆仓库。在 ESP-IDF **6.1.1** 命令环境中进入项目根目录。下面以 C6 为例，其他开发板请把 `esp32c6` 换成上表对应的构建目标，将 `PORT` 换成实际串口名，如 `COM7` 或 `/dev/ttyACM0`。
+**从源码安装**　三款芯片都可以使用[主分支源码](https://github.com/easyworld/TwinJoy/archive/refs/heads/main.zip)构建。v1.1 发布包只提供 C3 镜像，S3 和 C6 请按以下步骤安装。
+
+解压源码，在 ESP-IDF **6.1.1** 命令环境中进入项目根目录。下面以 S3 为例，其他开发板请把 `esp32s3` 换成上表对应的构建目标，将 `PORT` 换成实际串口名，如 `COM7` 或 `/dev/ttyACM0`。
 
 ```sh
-idf.py set-target esp32c6
+idf.py set-target esp32s3
 idf.py build
 idf.py -p PORT -b 460800 flash
 ```
