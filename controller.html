@@ -38,6 +38,8 @@ article{background:var(--panel);border:1px solid var(--line);border-radius:16px;
 [data-key]{cursor:pointer;outline:none}[data-key] .halo{opacity:0}[data-key]:hover .halo,[data-key]:focus-visible .halo{opacity:.55}
 [data-key].press .halo,[data-key].chosen .halo{opacity:1;filter:drop-shadow(0 0 4px currentColor)}[data-key].press .cap{fill:currentColor}[data-key].press .legend{fill:#091117}
 #modeCard{display:flex;flex-direction:column;gap:16px}
+#modeTip{display:flex;align-items:flex-start;gap:7px;color:#b5c9d8;font-size:12px;line-height:1.55;margin-top:-5px}
+#modeTipText{text-wrap:balance}#modeTip svg{flex:none;width:15px;height:15px;margin-top:2px;color:var(--blue)}
 .segment{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:12px;background:#101216}
 .segment button{padding:10px 2px 8px;border-color:transparent;gap:3px;flex-direction:column;background:none;color:var(--mut);font-size:13px}
 .segment button.sel{background:#263b48;color:var(--blue);border-color:#396175}
@@ -93,7 +95,8 @@ dialog{width:min(480px,95%);color:inherit;border:1px solid #414956;padding:24px;
 <div id="stage"></div>
 <footer class="split"><button id="lr" class="on" data-need="both" data-icon="link">合并 L + R</button><button id="sll" data-need="L">单左 SL + SR</button><button id="slr" data-need="R">单右 SL + SR</button><button class="plain" id="mapEdit" data-go="keys">改键 ↗</button></footer></article>
 <article id="modeCard"><div class="split"><h2>鼠标模式</h2><small id="modeInfo">等待读取</small></div>
-<div class="segment" id="modes"></div>
+<div class="segment" id="modes" role="group" aria-label="鼠标模式" aria-describedby="modeTip"></div>
+<small id="modeTip" role="note" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 6v.3"/></svg><span id="modeTipText"></span></small>
 <div id="options" class="settings"></div>
 <footer class="split"><button class="plain" id="defaults" data-need="R" data-icon="reset">重置本模式</button><button class="plain" data-go="scope" data-icon="pulse">运动监测</button></footer></article>
 </div>
@@ -113,7 +116,8 @@ dialog{width:min(480px,95%);color:inherit;border:1px solid #414956;padding:24px;
 <section id="ble" class="stack" hidden>
 <article class="stack"><div class="split"><h2>已配对设备</h2><button data-need="usb" id="mute2">暂停输入</button></div><div id="devices"></div></article>
 <article class="stack"><div class="split"><h2>添加蓝牙设备</h2><button id="scan" data-icon="search" data-need="usb">扫描附近键鼠</button></div>
-<p>将设备切到空闲 BLE 通道并进入配对模式。配对期间两只手柄可能短暂断开，完成后自动恢复。每类设备可保存一台。</p>
+<p>首次配对时，选择空闲的蓝牙通道，让键盘或鼠标进入配对模式。开发板可记住一台键盘和一台鼠标。</p>
+<p>用鼠标上的通道键切回开发板后，移动鼠标唤醒连接。如果手柄同时与 Switch 2 断开，请等顶部的手柄状态恢复为「在线」。</p>
 <div class="row"><select id="choice" aria-label="扫描结果" class="grow"><option value="">等待扫描</option></select><button id="linkM" disabled>连接鼠标</button><button id="linkK" disabled>连接键盘</button></div><div role="status" id="hint">已配对设备会自动重连。</div><div id="pin" role="alert"></div></article>
 </section>
 <section id="profiles" class="stack" hidden><article class="stack"><h2>本地配置</h2><p>保存当前模式、灵敏度、按钮映射和电脑转发参数。切换配置会立即应用，点击“保存到板子”可设为开机配置。电脑键鼠设置只在本浏览器保存。</p><form class="row" id="create"><input class="grow" id="profileName" maxlength="32" required placeholder="输入游戏或方案名" aria-label="配置名"><button class="primary" data-need="usb">保存当前配置</button></form><div id="list"></div></article></section>
@@ -362,6 +366,11 @@ function enable(){
  $('resetMap').disabled=src!==2&&!test.ext
  $('open').disabled=opening||closing
 }
+const modeTips={
+ 'ESP32-C3':'切换鼠标模式时，C3 模拟的手柄可能与 Switch 2 短暂断开。请等顶部的手柄状态恢复为「在线」再操作。',
+ 'ESP32-S3':'切换鼠标模式时，S3 模拟的手柄通常会与 Switch 2 保持连接。顶部仍显示「在线」时，可直接继续操作。',
+ 'ESP32-C6':'切换鼠标模式时，C6 模拟的手柄通常会与 Switch 2 保持连接。顶部仍显示「在线」时，可直接继续操作。'
+}
 function statusUI(){
  function status(id,s,ok){txt(id,s);$(id).classList.toggle('live',!!ok)}
  status('usb',online?board+' 已连接':port?'正在连接':'串口未连接',online)
@@ -385,6 +394,9 @@ function statusUI(){
  $('mapEdit').className=editing?'on':'plain'
  txt('guide',editing?'选择图中的目标键，不发送测试按键':!online?'连接后可点击按键测试':'拖动摇杆控制方向 · 单击按下 · 松手回中')
  txt('modeInfo',ready.R?'右手柄':online?'右手柄未就绪':'等待读取')
+ const tip=online?modeTips[board]||'':''
+ if($('modeTipText').textContent!==tip)txt('modeTipText',tip)
+ $('modeTip').hidden=!tip
  txt('stats',Object.entries(sides).map(([k,a])=>(k==='L'?'左':'右')+'手柄　'+(ready[k]?'已就绪':'未就绪')+'　连接间隔 '+a.us/1000+' ms　已提交 '+a.sent+'　失败 '+a.drop).join('\n')+(online?'\n指针帧 '+lastMotion.pointer+'　体感帧 '+lastMotion.rotation+'　设备 '+board+'　固件 '+fw:'等待设备'))
  $('open').innerHTML=icon('plug')+(port?'断开串口':'连接设备')
  $('open').className=port?'':'primary'
@@ -624,7 +636,7 @@ function parse(l){
   if(/READY|disconnect|encryption/.test(l))txt('pin','')
   if(/SCAN END|busy|SCAN rc=[1-9]/.test(l)){scanning=false;enable()}
   if(l.includes('READY'))txt('hint','直连已就绪')
-  else if(l.includes('rescheduling'))txt('hint','正在重新安排连接，手柄将自动恢复')
+  else if(l.includes('rescheduling'))txt('hint','开发板正在连接蓝牙外设。手柄会暂时与 Switch 2 断开，随后自动回连。')
   else if(l.includes('SCAN END'))txt('hint',$('choice').value?'请选择要连接的设备':'未发现 BLE 键鼠，请确认指示灯快闪后重试')
   else if(l.includes('forget old'))txt('hint','请先移除同类旧设备')
   else if(l.includes('busy'))txt('hint','设备正忙或已连接')

@@ -2,6 +2,12 @@
 
 [项目首页](README.md) · [所有版本](https://github.com/easyworld/TwinJoy/releases)
 
+## 未发布
+
+- 新增 ESP32-S3 和 ESP32-C6 实验支持。C6 可使用 CH343 转接的 UART0，原生 USB 接口仍可选。
+- 三款芯片共用控制页。连接后，鼠标模式区根据板型显示连接提示，断开串口时清除提示。
+- [测试与验收](TESTING.md)按平台对照实机结果，分别记录切换鼠标模式与重新连接蓝牙外设时的表现。
+
 ## [v1.1](https://github.com/easyworld/TwinJoy/releases/tag/v1.1)
 
 - 左右手柄的 SL、SR 可分别操作和改键。左侧默认使用 `V` 和 `B`，右侧继续使用 `Z` 和 `X`。

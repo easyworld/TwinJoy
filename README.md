@@ -4,7 +4,7 @@
 
 TwinJoy 让 Switch 2 把同一块开发板识别为左、右两只 Joy-Con 2。你可以把蓝牙键鼠直接配对到开发板，也可以用电脑上的浏览器转发输入。两种方式可以混用，例如让鼠标直连开发板，用笔记本键盘控制移动。
 
-[下载 C3 稳定版](https://github.com/easyworld/TwinJoy/releases/latest) · [快速开始](#快速开始) · [默认键位](#默认键位) · [串口协议](SERIAL.md) · [测试与验收](TESTING.md) · [更新日志](CHANGELOG.md) · [许可证](LICENSE)
+[快速开始](#快速开始) · [下载主分支源码和控制页](https://github.com/easyworld/TwinJoy/archive/refs/heads/main.zip) · [C3 稳定版](https://github.com/easyworld/TwinJoy/releases/tag/v1.1) · [默认键位](#默认键位) · [串口协议](SERIAL.md) · [测试与验收](TESTING.md) · [更新日志](CHANGELOG.md) · [许可证](LICENSE)
 
 ![TwinJoy 手柄总览，左侧为可交互的双手柄，右侧为鼠标模式与灵敏度设置](docs/images/preview.png)
 
@@ -15,58 +15,27 @@ TwinJoy 让 Switch 2 把同一块开发板识别为左、右两只 Joy-Con 2。�
 - **本地控制台**　打开一个 HTML 文件即可配对设备、拖动摇杆、查看按键和运动轨迹，无需部署服务。
 - **按游戏保存配置**　在浏览器中保存多套方案，把常用的一套写入开发板。使用蓝牙直连时，配置完成后只需为开发板供电。
 
-## 硬件与软件
+## 支持的开发板
 
-| 项目 | 要求 |
-| --- | --- |
-| 开发板 | ESP32-C3、ESP32-S3 或 ESP32-C6，至少 4 MiB 闪存 |
-| USB 连接 | 支持数据传输的 USB 线。C3 和 S3 使用原生 USB 口。C6 也支持 CH343 转接的 UART0 |
-| 控制台 | 支持 Web Serial 的桌面版 Chrome 或 Microsoft Edge |
-| 蓝牙直连 | 支持低功耗蓝牙 HID 的键盘或鼠标，每类可配对一台 |
-| 从源码构建 | ESP-IDF **6.1.1**，目标芯片 `esp32c3`、`esp32s3` 或 `esp32c6` |
+三款芯片共用 [controller.html](controller.html)。请按开发板选择构建目标和 USB 接口，固件不能跨芯片混刷。
 
-## 硬件路线图
+| 芯片 | 支持状态 | 构建目标 | 连接电脑 |
+| --- | --- | --- | --- |
+| ESP32-C3 | [v1.1 稳定版](https://github.com/easyworld/TwinJoy/releases/tag/v1.1) 或主分支源码 | `esp32c3` | 原生 USB Serial/JTAG |
+| ESP32-S3 | 实验支持，主分支源码 | `esp32s3` | 原生 USB Serial/JTAG |
+| ESP32-C6 | 实验支持，主分支源码 | `esp32c6` | CH343 转 UART0 或原生 USB Serial/JTAG |
 
-- [x] **ESP32-C3**　支持单芯片双手柄、蓝牙键鼠直连和网页控制。
-- [x] **ESP32-S3（实验支持）**　支持双手柄、蓝牙鼠标直连和网页控制，需从本分支源码构建。
-- [x] **ESP32-C6（实验支持）**　支持双手柄、蓝牙鼠标直连和网页控制，需从本分支源码构建。
-
-GitHub Releases 中的预编译固件仅适用于 ESP32-C3。请勿将 C3 镜像写入 S3 或 C6。
+- 开发板至少需要 4 MiB 闪存，无需 PSRAM。请使用支持数据传输的 USB 线，一次连接一个串口。
+- 控制台需要支持 Web Serial 的桌面版 Chrome 或 Microsoft Edge。
+- 直连外设需支持低功耗蓝牙 HID，键盘和鼠标各可保存一台。
 
 ## 快速开始
 
 ### 1. 安装固件
 
-**ESP32-C3**　如果开发板已运行 TwinJoy v1.1，请直接[连接主机](#2-连接主机)。首次使用请下载并解压 [TwinJoy v1.1 完整包](https://github.com/easyworld/TwinJoy/releases/download/v1.1/TwinJoy-v1.1-esp32c3.zip)，在项目根目录执行下面的命令。将 `PORT` 替换为开发板的实际串口名，如 `COM5` 或 `/dev/ttyACM0`。
+如果开发板已运行 TwinJoy，可直接[连接主机](#2-连接主机)。首次安装前请备份原板数据，完整烧录会覆盖引导程序、分区表和应用。烧录前先断开网页串口。
 
-**首次安装 C3 或分区布局未知**　先备份板上的原有数据。在 ESP-IDF 6.1.1 命令环境中构建并写入引导程序、分区表和应用。
-
-```sh
-idf.py set-target esp32c3
-idf.py build
-idf.py -p PORT flash
-```
-
-**升级已有的 ESP32-C3 开发板**　如果已有兼容的引导程序和分区表，且 `factory` 应用分区从 `0x10000` 开始，可直接写入[预编译的 v1.1 应用](https://github.com/easyworld/TwinJoy/releases/download/v1.1/twinjoy-esp32c3-v1.1.bin)。烧录前请断开网页串口。
-
-```sh
-esptool --chip esp32c3 -p PORT write-flash 0x10000 twinjoy-esp32c3-v1.1.bin
-```
-
-> [!IMPORTANT]
-> Releases 中的 `.bin` 文件只包含应用程序。请勿写入 `0x0`，也不要用它们单独初始化空白开发板。
-
-**ESP32-S3（实验支持）**　使用此分支的源码和控制页，连接板载原生 USB 口。先备份整片闪存，确认可以覆盖原有分区表与应用。以下命令针对全新源码目录，默认使用 4 MiB 布局，无需 PSRAM。已在使用其他项目分区表的板子请勿直接套用单独的应用升级命令。
-
-```sh
-idf.py set-target esp32s3
-idf.py build
-idf.py -p PORT flash
-```
-
-若原固件把 USB 口配置成其他设备，可按住 BOOT，短按并松开 RESET 后再松开 BOOT，等待系统识别串口。首次烧录后若仍处于下载模式，松开 BOOT 并按一次 RESET。
-
-**ESP32-C6（实验支持）**　使用本分支的固件和控制页。连接 CH343 串口或原生 USB 口，一次只用一个接口。默认布局与 C3、S3 一致。首次烧录前请备份原板并确认可覆盖旧应用和分区表。
+**从源码安装**　下载并解压[主分支源码](https://github.com/easyworld/TwinJoy/archive/refs/heads/main.zip)，或用 Git 克隆仓库。在 ESP-IDF **6.1.1** 命令环境中进入项目根目录。下面以 C6 为例，其他开发板请把 `esp32c6` 换成上表对应的构建目标，将 `PORT` 换成实际串口名，如 `COM7` 或 `/dev/ttyACM0`。
 
 ```sh
 idf.py set-target esp32c6
@@ -74,9 +43,20 @@ idf.py build
 idf.py -p PORT -b 460800 flash
 ```
 
+若原固件占用了原生 USB 接口，可按住 BOOT，短按并松开 RESET 后再松开 BOOT，等待串口出现。首次烧录后若仍在下载模式，松开 BOOT 并按一次 RESET。
+
+**升级已有的 ESP32-C3**　也可以下载 [C3 v1.1 完整包](https://github.com/easyworld/TwinJoy/releases/download/v1.1/TwinJoy-v1.1-esp32c3.zip)。只有在引导程序和分区表兼容且 `factory` 分区从 `0x10000` 开始时，才可单独写入 [C3 应用镜像](https://github.com/easyworld/TwinJoy/releases/download/v1.1/twinjoy-esp32c3-v1.1.bin)。
+
+```sh
+esptool --chip esp32c3 -p PORT write-flash 0x10000 twinjoy-esp32c3-v1.1.bin
+```
+
+> [!IMPORTANT]
+> 该镜像仅含 ESP32-C3 应用。请勿写入 `0x0`、用于空白板初始化，或刷入 S3 和 C6。
+
 ### 2. 连接主机
 
-1. 用 Chrome 或 Edge 打开解压后的 `controller.html`，C3 稳定版也可[单独下载控制页](https://github.com/easyworld/TwinJoy/releases/download/v1.1/controller.html)后打开。点击 **连接设备**，在串口列表中选择开发板。
+1. 用 Chrome 或 Edge 打开主分支根目录中的 `controller.html`。C6 使用 CH343 时请使用这份新版控制页。点击 **连接设备**，在串口列表中选择开发板。
 2. 在 Switch 2 上打开 **手柄 → 更改握法／顺序**，等待控制台顶部显示左、右手柄在线。
 3. 在 **手柄总览** 点击 **合并 L + R**。主机将两侧显示在同一玩家位置后，点击图中的 **A** 确认。
 
@@ -101,6 +81,8 @@ idf.py -p PORT -b 460800 flash
 | 原生鼠标 | `F7` 或 `2` | 在 HOME 菜单或支持鼠标的软件中快速移动一小段唤醒光标，静置约 10 秒后休眠 |
 | 陀螺仪 | `F8` 或 `3` | 将水平和垂直位移转换为右手柄的模拟旋转，可调节体感增益 |
 | 体感回正 | `F9` 或 `4` | 在陀螺仪模式下重置模拟姿态。游戏可能另有视角重置操作 |
+
+在右摇杆、原生鼠标和陀螺仪之间切换时，C3 模拟的手柄偶尔会与 Switch 2 短暂断开，S3 和 C6 通常保持连接。请看控制页顶部的手柄状态。显示「在线」时可直接操作，显示「等待中」时请等手柄自动回连。
 
 浏览器占用功能键时，可在 **手柄总览** 使用主键盘数字键。焦点在输入框或下拉框内时，数字快捷键暂停。已映射为游戏按键的数字优先使用自定义映射。
 
@@ -134,9 +116,9 @@ idf.py -p PORT -b 460800 flash
 
 确认使用数据线，并关闭其他占用串口的程序或控制页。控制台列出原生 USB Serial/JTAG（`303a:1001`）和 CH343（`1a86:55d3`）。若列表中有多块设备，请按实际端口选择。
 
-**切换鼠标通道后，手柄为什么会短暂断开？**
+**切换鼠标的蓝牙通道后，手柄为什么会短暂断开？**
 
-开发板有时需要重新安排蓝牙连接。切回已配对的通道并移动鼠标，等待两侧重新上线。若主机要求重新组合，回到“更改握法／顺序”页面。
+鼠标上的通道键用于切换连接的设备。切回开发板时，移动鼠标唤醒连接。为接入鼠标，开发板有时需要短暂断开手柄与 Switch 2 的连接。请等手柄自动回连。若主机要求重新组合，回到“更改握法／顺序”页面。
 
 ## 参与开发
 

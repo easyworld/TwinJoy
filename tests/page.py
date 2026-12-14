@@ -34,6 +34,8 @@ with sync_playwright() as w:
  assert t.inner_text('#usb')=='ESP32-C3 已连接'
  assert t.evaluate('requestedPorts.map(f=>[f.usbVendorId,f.usbProductId])')==[[0x303a,0x1001],[0x1a86,0x55d3]]
  assert t.inner_text('#version')=='固件 v1.0'
+ assert t.is_visible('#modeTip') and 'C3 模拟的手柄可能与 Switch 2 短暂断开' in t.inner_text('#modeTip')
+ assert '恢复为「在线」' in t.inner_text('#modeTip')
  t.set_viewport_size({'width':390,'height':844})
  t.set_viewport_size({'width':1366,'height':768})
  assert not errors
@@ -150,6 +152,8 @@ with sync_playwright() as w:
  assert not do('dirty')
  t.click('#nav [data-go=ble]');t.click('#scan');cmd('SCAN')
  do("inject('DEVICE 4 -36 962 Test mouse\\nHID SCAN END')");t.click('#linkM');cmd('LINK M 4')
+ do("inject('HID rescheduling console')")
+ t.wait_for_function("document.querySelector('#hint').textContent.includes('自动回连')")
  t.click('#mute2');cmd('MUTE')
  t.click('#open')
  t.wait_for_timeout(50)
@@ -183,17 +187,25 @@ with sync_playwright() as w:
  assert not errors
  print('PASS reconnect + quick mapping + single hand + v0.9 fallback')
 
+ t.click('#nav [data-go=home]')
  for chip in ['C6','S3']:
   t.click('#open')
   t.evaluate('l=>inject(l)',sample.replace('C3-',chip+'-'))
   t.wait_for_timeout(100)
   assert t.inner_text('#usb')=='ESP32-'+chip+' 已连接'
+  assert t.is_visible('#modeTip')
+  assert chip+' 模拟的手柄通常会与 Switch 2 保持连接' in t.inner_text('#modeTip')
+  for i in [2,0,1]:
+   t.click('#m'+str(i))
+   assert t.get_attribute('#m'+str(i),'aria-pressed')=='true'
+   assert '可直接继续操作' in t.inner_text('#modeTip') and '蓝牙通道' not in t.inner_text('#modeTip')
   assert t.inner_text('.brand')=='TwinJoy'
   t.click('#open')
   t.wait_for_timeout(60)
   assert 'ESP32' not in t.inner_text('body')
+  assert t.is_hidden('#modeTip') and not t.text_content('#modeTipText')
  assert not errors
- print('PASS brand, disconnected state and model label fixtures')
+ print('PASS model labels, mode hints, BLE recovery and disconnect cleanup')
 
  t.click('#open')
  modern=sample.replace('v1.0','v1.1').replace('BIND ','BIND 0000')
