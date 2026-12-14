@@ -3,11 +3,9 @@
 
 #if CONFIG_IDF_TARGET_ESP32C3
 #define TWINJOY_MODEL "C3"
-#define TWINJOY_VERSION "v1.1"
 #define BTDM_ADDR_OFFSET 12
 #elif CONFIG_IDF_TARGET_ESP32S3
 #define TWINJOY_MODEL "S3"
-#define TWINJOY_VERSION "v1.1-s3-dev"
 #define BTDM_ADDR_OFFSET 12
 #else
 #error Unsupported controller target. Select esp32c3, esp32s3 or esp32c6.

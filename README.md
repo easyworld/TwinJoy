@@ -4,7 +4,7 @@
 
 TwinJoy 让 Switch 2 把同一块开发板识别为左、右两只 Joy-Con 2。你可以把蓝牙键鼠直接配对到开发板，也可以用电脑上的浏览器转发输入。两种方式可以混用，例如让鼠标直连开发板，用笔记本键盘控制移动。
 
-[下载固件](#固件下载) · [快速开始](#快速开始) · [下载完整项目](https://github.com/easyworld/TwinJoy/archive/refs/heads/main.zip) · [默认键位](#默认键位) · [串口协议](SERIAL.md) · [测试与验收](TESTING.md) · [更新日志](CHANGELOG.md) · [许可证](LICENSE)
+[v1.2 正式版](https://github.com/easyworld/TwinJoy/releases/tag/v1.2) · [下载固件](#固件下载) · [快速开始](#快速开始) · [下载完整包](https://github.com/easyworld/TwinJoy/releases/download/v1.2/TwinJoy-v1.2.zip) · [默认键位](#默认键位) · [串口协议](SERIAL.md) · [测试与验收](TESTING.md) · [更新日志](CHANGELOG.md) · [许可证](LICENSE)
 
 ![TwinJoy 手柄总览，左侧为可交互的双手柄，右侧为鼠标模式与灵敏度设置](docs/images/preview.png)
 
@@ -21,14 +21,14 @@ TwinJoy 让 Switch 2 把同一块开发板识别为左、右两只 Joy-Con 2。�
 
 | 芯片 | 支持状态 | 首次安装 · `0x0` | 仅升级应用 · `0x10000` | 连接电脑 |
 | --- | --- | --- | --- | --- |
-| ESP32-C3 | 稳定版 | [C3 完整镜像](https://raw.githubusercontent.com/easyworld/TwinJoy/main/firmware/twinjoy-esp32c3-full.bin) | [C3 升级镜像](https://raw.githubusercontent.com/easyworld/TwinJoy/main/firmware/twinjoy-esp32c3-app.bin) | 原生 USB Serial/JTAG |
-| ESP32-S3 | 稳定版 | [S3 完整镜像](https://raw.githubusercontent.com/easyworld/TwinJoy/main/firmware/twinjoy-esp32s3-full.bin) | [S3 升级镜像](https://raw.githubusercontent.com/easyworld/TwinJoy/main/firmware/twinjoy-esp32s3-app.bin) | 原生 USB Serial/JTAG |
-| ESP32-C6 | 实验支持 | [C6 完整镜像](https://raw.githubusercontent.com/easyworld/TwinJoy/main/firmware/twinjoy-esp32c6-full.bin) | [C6 升级镜像](https://raw.githubusercontent.com/easyworld/TwinJoy/main/firmware/twinjoy-esp32c6-app.bin) | CH343 转 UART0 或原生 USB Serial/JTAG |
+| ESP32-C3 | 稳定版 | [C3 完整镜像](https://github.com/easyworld/TwinJoy/releases/download/v1.2/twinjoy-esp32c3-full.bin) | [C3 升级镜像](https://github.com/easyworld/TwinJoy/releases/download/v1.2/twinjoy-esp32c3-app.bin) | 原生 USB Serial/JTAG |
+| ESP32-S3 | 稳定版 | [S3 完整镜像](https://github.com/easyworld/TwinJoy/releases/download/v1.2/twinjoy-esp32s3-full.bin) | [S3 升级镜像](https://github.com/easyworld/TwinJoy/releases/download/v1.2/twinjoy-esp32s3-app.bin) | 原生 USB Serial/JTAG |
+| ESP32-C6 | 实验支持 | [C6 完整镜像](https://github.com/easyworld/TwinJoy/releases/download/v1.2/twinjoy-esp32c6-full.bin) | [C6 升级镜像](https://github.com/easyworld/TwinJoy/releases/download/v1.2/twinjoy-esp32c6-app.bin) | CH343 转 UART0 或原生 USB Serial/JTAG |
 
 > [!IMPORTANT]
 > 完整镜像（`-full.bin`）包含引导程序、分区表和应用，写入时会清除 TwinJoy 配对和设置。升级镜像（`-app.bin`）仅用于已有兼容引导程序且 `factory` 分区起始地址为 `0x10000` 的开发板，可保留配对和设置。请勿跨芯片混刷，也不要将升级镜像写到 `0x0`。
 
-三款芯片共用 [controller.html](controller.html)。可在 GitHub 文件页点击 **Download raw file** 保存控制页，或[下载完整项目](https://github.com/easyworld/TwinJoy/archive/refs/heads/main.zip)后解压。离线使用时，镜像和 [SHA-256 校验值](firmware/SHA256SUMS.txt) 均在 [firmware](firmware/) 目录。
+三款芯片共用 [controller.html](https://github.com/easyworld/TwinJoy/releases/download/v1.2/controller.html)，下载后即可在本地打开。也可下载 [TwinJoy v1.2 完整包](https://github.com/easyworld/TwinJoy/releases/download/v1.2/TwinJoy-v1.2.zip)，解压后在根目录找到控制页，在 [firmware](firmware/) 目录找到全部镜像和 [SHA-256 校验值](firmware/SHA256SUMS.txt)。
 
 - 开发板至少需要 4 MiB 闪存，无需 PSRAM。请使用支持数据传输的 USB 线，一次连接一个串口。
 - 控制台需要支持 Web Serial 的桌面版 Chrome 或 Microsoft Edge。

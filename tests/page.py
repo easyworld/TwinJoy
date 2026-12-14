@@ -188,17 +188,19 @@ with sync_playwright() as w:
  print('PASS reconnect + quick mapping + single hand + v0.9 fallback')
 
  t.click('#nav [data-go=home]')
- for chip in ['C6','S3']:
+ for chip in ['C3','C6','S3']:
   t.click('#open')
-  t.evaluate('l=>inject(l)',sample.replace('C3-',chip+'-'))
+  t.evaluate('l=>inject(l)',sample.replace('C3-',chip+'-').replace('v1.0','v1.2').replace('BIND ','BIND 0000'))
   t.wait_for_timeout(100)
   assert t.inner_text('#usb')=='ESP32-'+chip+' 已连接'
   assert t.is_visible('#modeTip')
-  assert chip+' 模拟的手柄通常会与 Switch 2 保持连接' in t.inner_text('#modeTip')
+  assert t.inner_text('#version')=='固件 v1.2' and do('boardInputs===29')
+  expected='可能与 Switch 2 短暂断开' if chip=='C3' else '通常会与 Switch 2 保持连接'
+  assert chip+' 模拟的手柄'+expected in t.inner_text('#modeTip')
   for i in [2,0,1]:
    t.click('#m'+str(i))
    assert t.get_attribute('#m'+str(i),'aria-pressed')=='true'
-   assert '可直接继续操作' in t.inner_text('#modeTip') and '蓝牙通道' not in t.inner_text('#modeTip')
+   assert expected in t.inner_text('#modeTip') and '蓝牙通道' not in t.inner_text('#modeTip')
   assert t.inner_text('.brand')=='TwinJoy'
   t.click('#open')
   t.wait_for_timeout(60)

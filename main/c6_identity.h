@@ -2,7 +2,6 @@
 #pragma once
 
 #define TWINJOY_MODEL "C6"
-#define TWINJOY_VERSION "v1.1-c6-dev"
 
 // ESP-IDF 6.1.1 C6 uses the NimBLE controller. Its public address is the
 // first field returned by Read BD_ADDR. Use the controller setter so the
