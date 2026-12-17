@@ -28,6 +28,17 @@ with sync_playwright() as w:
  assert t.inner_text('.brand')=='TwinJoy'
  assert t.inner_text('#open')=='连接设备'
  assert 'ESP32' not in t.inner_text('body')
+ # The title carries connection notices without moving the dashboard.
+ for width in (320,390,768,820,1200,1366):
+  t.set_viewport_size({'width':width,'height':768})
+  top=t.locator('#hero').bounding_box()['y']
+  for msg in ('','正在读取固件配置…','正在回连，请停留在「更改握法／顺序」。两侧就绪后自动按 L\u00a0+\u00a0R。',''):
+   t.evaluate('s=>notice(s)',msg)
+   assert t.locator('#hero').bounding_box()['y']==top,width
+   if msg:
+    assert t.evaluate("""()=>{const n=$('notice'),a=$('heading').getBoundingClientRect(),b=n.getBoundingClientRect()
+     return b.left>a.right && b.top<a.bottom && b.bottom>a.top && n.scrollHeight<=n.clientHeight && n.scrollWidth<=n.clientWidth}"""),width
+ print('PASS inline connection notices without layout shift')
  t.click('#open')
  t.evaluate('l=>inject(l)',sample)
  t.wait_for_timeout(130)
@@ -137,7 +148,7 @@ with sync_playwright() as w:
  t.keyboard.down('j');t.keyboard.down('w');cmd('D 0 0 1350 2 0 0');t.keyboard.up('j');t.keyboard.up('w');t.keyboard.press('Escape');cmd('D 0 0 0 0 0 0')
  t.click('[data-key="8"]');cmd('D 0 0 0 2 0 0')
  t.keyboard.press('F7');cmd('MODE 1')
- t.click('#lr');cmd('LR')
+ t.click('#regroup');cmd('LR')
  t.click('#nav [data-go=keys]');t.select_option('#mapping select:first-of-type >> nth=2',value='9')
  cmd('BIND 000009'+'0'*48)
  t.click('[data-source="2"]')
@@ -231,8 +242,7 @@ with sync_playwright() as w:
   assert do("Array.from(document.querySelectorAll('.rail.press')).map(b=>+b.dataset.key)")==[i]
  t.keyboard.down('v');t.keyboard.down('b');cmd('D c000 0 0 0 0 0')
  t.keyboard.up('v');t.keyboard.up('b');t.wait_for_timeout(80)
- t.click('#sll');cmd('SLL')
- t.click('#slr');cmd('SLR')
+
  t.click('#mapEdit')
  t.click('[data-key="20"]');t.select_option('#dialog select',value='0');t.click('#ok');cmd('BIND 16'+'0'*56)
  t.click('[data-key="21"]');t.select_option('#dialog select',value='1');t.click('#ok');cmd('BIND 1617'+'0'*54)
@@ -254,4 +264,88 @@ with sync_playwright() as w:
 
  assert not errors
  t.click('#open')
+ # A deliberate selection before opening serial takes precedence over NVS.
+ def state(g):
+  lines=modern.replace('v1.1','v1.3').replace('C3-','C6-').splitlines()
+  for n,side in [(-1,'LEFT'),(-2,'RIGHT')]:
+   if g not in (side,'BOTH'):
+    for k in ['enabled','conn','enc','stream','sub']:lines[n]=lines[n].replace(k+'=1',k+'=0')
+  do('l=>inject(l)','GRIP '+g+' saved='+g+' state=idle\n'+'\n'.join(lines))
+  t.wait_for_timeout(120)
+ def choose(g):t.click('[data-grip-choice='+g+']')
+ choose('LEFT')
+ assert t.is_hidden('#modeCard') and t.is_visible('#leftKeys')
+ t.click('#open');reset();state('BOTH');cmd('GRIP LEFT')
+ for g in ('LEFT','RIGHT','BOTH'):
+  if g!='LEFT':choose(g);cmd('GRIP '+g)
+  state(g)
+  assert do("gripReady()&&!pendingGrip&&nativeGrip")
+  assert do("grip")==g and t.get_attribute('[data-grip-choice='+g+']','aria-pressed')=='true'
+  assert t.is_visible('#stick7')==(g!='RIGHT') and t.is_visible('#stick15')==(g!='LEFT')
+  assert t.is_visible('#modeCard')==(g!='LEFT') and t.is_visible('#right')==(g!='LEFT')
+  assert t.is_visible('#left')==(g!='RIGHT') and t.locator('.rail').count()==(4 if g=='BOTH' else 2)
+  reset();choose(g);state(g)
+  assert not do("out.some(c=>/^(GRIP |REGROUP|LR|SLL|SLR)/.test(c))")
+  if g!='BOTH':
+   drag(7 if g=='LEFT' else 15,110,0)
+   assert ('D 0 0 -1500 0 0 0' if g=='LEFT' else 'D 0 0 0 0 0 1500') in frames(),frames()
+   t.click('#nav [data-go=keys]');t.click('[data-source="2"]')
+   assert t.locator('#mapping button').count()==(10 if g=='LEFT' else 12)
+   t.locator('#mapping button').first.click();t.keyboard.press('Escape')
+   t.click('#nav [data-go=home]')
+  t.click('#regroup');cmd('REGROUP')
+  t.set_viewport_size({'width':360,'height':800})
+  assert do("document.documentElement.scrollWidth<=360")
+  t.set_viewport_size({'width':1366,'height':768})
+ reset()
+ for phase,count,hint in [('holding',1,'第 1 次'),('retry',1,'第 2 次'),('holding',2,'第 2 次'),('retry',2,'第 3 次'),('holding',3,'第 3 次'),('idle',3,'已尝试 3 次')]:
+  line='GRIP BOTH saved=BOTH state='+phase+' attempt='+str(count)+' feedback=0'
+  do('l=>inject(l)',('CHORD BOTH\n' if phase=='holding' else '')+line)
+  t.wait_for_function("hint=>$('gripStatus').textContent.includes(hint)",arg=hint)
+  assert t.is_disabled('#regroup')==(phase!='idle')
+ assert not do("out.some(c=>/^(GRIP |REGROUP|LR|SLL|SLR)/.test(c))")
+ print('PASS L+R retries are firmware-only and the page tracks the attempt')
+ assert t.is_hidden('#confirmLabel')
+ do("inject('GRIP BOTH saved=BOTH state=waiting attempt=0 feedback=0 auto_a=1 a_sent=0 rebuilt=1')")
+ t.wait_for_function("gripRebuilt&&$('gripStatus').textContent.includes('重新连接双手柄')")
+ assert t.is_disabled('#regroup')
+ assert not do("out.some(c=>/^(GRIP |REGROUP|LR|SLL|SLR)/.test(c))")
+ reset()
+ def report(g='BOTH',phase='idle',enabled=1,sent=0):
+  do('l=>inject(l)',f'GRIP {g} saved={g} state={phase} attempt=1 feedback=0 auto_a={enabled} a_sent={sent}')
+  t.wait_for_function('v=>grip===v[0]&&gripState===v[1]&&autoA===!!v[2]&&aSent===!!v[3]',arg=[g,phase,enabled,sent])
+ report()
+ assert t.is_checked('#autoA') and t.is_visible('#autoA')
+ t.click('#autoA');cmd('AUTO_A 0')
+ assert t.is_disabled('#autoA')
+ do("inject('AUTO_A_OK 0')")
+ t.wait_for_function('autoA===false&&autoPending===null')
+ report(enabled=0)
+ assert not t.is_checked('#autoA')
+ t.click('#autoA');cmd('AUTO_A 1')
+ do("inject('AUTO_A_ERR TEST')")
+ t.wait_for_function('autoPending===null')
+ assert not t.is_checked('#autoA')
+ t.click('#autoA')
+ do("inject('AUTO_A_OK 1')")
+ t.wait_for_function('autoA===true&&autoPending===null')
+ for phase,hint in [('feedback','等待主机反馈'),('confirming','准备确认'),('pressing_a','正在自动确认')]:
+  report(phase=phase)
+  assert hint in t.inner_text('#gripStatus') and t.is_disabled('#regroup')
+ report(sent=1)
+ assert '已自动确认' in t.inner_text('#gripStatus')
+ for g in ('BOTH','LEFT','RIGHT'):
+  report(g)
+  assert t.inner_text('#confirmText')==('组合后自动按 A' if g=='BOTH' else '横握后自动确认')
+  for width in (320,390,768,1366):
+   t.set_viewport_size({'width':width,'height':800})
+   assert do("document.documentElement.scrollWidth<=innerWidth && $('autoA').getBoundingClientRect().right<$('mapEdit').getBoundingClientRect().left"),(g,width)
+ assert do("out.filter(c=>!['?','VIEW'].includes(c))")==['AUTO_A 0','AUTO_A 1','AUTO_A 1']
+ print('PASS automatic confirmation switch, save failure, no key injection and layout')
+ t.click('#open');t.click('#open');reset();state('RIGHT')
+ assert t.is_hidden('#confirmLabel')
+ assert do("grip==='RIGHT'&&!out.some(c=>/^(GRIP |REGROUP|LR|SLL|SLR)/.test(c))")
+ t.click('#open')
+ assert not errors
+ print('PASS grip preselection, restore, no replay, single-side mapping, horizontal drag and retry')
  b.close()

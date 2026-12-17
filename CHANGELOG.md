@@ -2,6 +2,13 @@
 
 [项目首页](README.md) · [所有版本](https://github.com/easyworld/TwinJoy/releases)
 
+## [v1.3](https://github.com/easyworld/TwinJoy/releases/tag/v1.3) · 2026-12-17
+
+- 在手柄总览选择仅左、左右或仅右。开发板保存握法，控制台按当前模式显示手柄、摇杆和可用按键。
+- 手柄就绪后自动发送 L + R 或 SL + SR。默认开启自动确认，可关闭并保存。常规游戏回连不会自动按键。
+- 从单手柄切回双手柄时先接入左侧，再接入右侧。双侧组合支持自动补按，必要时重新建立一次连接。网页显示组合进度，并提供「重新组合」。
+- 新增 [`GRIP`、`AUTO_A` 和 `REGROUP` 串口指令](SERIAL.md#手柄模式)。连接提示显示在总览标题旁，避免下方控件移动。
+
 ## [v1.2](https://github.com/easyworld/TwinJoy/releases/tag/v1.2) · 2026-12-14
 
 - [固件下载](README.md#固件下载)提供三款芯片的完整镜像、共用网页控制台和 SHA-256 校验值。

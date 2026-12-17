@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// ESP32-C3/S3/C6 port of desktopsetup/XD2Joy 38e3a59, dual experimental, Dec 2026.
+// ESP32-C3/S3/C6 port of desktopsetup/XD2Joy 38e3a59, dual Joy-Con 2, Dec 2026.
 #include <stdio.h>
 #if CONFIG_IDF_TARGET_ESP32C6 && CONFIG_ESP_CONSOLE_UART_DEFAULT
 #include "driver/uart.h"
@@ -42,7 +42,7 @@ static bool report_room(void){
 #include "XData_left.h"
 static const uint8_t left_cfg3[]={0x35,0xdc,0xdf,0xec,0xfc,0x92,0xee,0x19};
 typedef struct {
-    bool left,enabled;
+    bool left,enabled,setup_query;
     const char *name;
     uint8_t local[6];
     struct {ble_addr_t peer;uint8_t key[16];} bond;
@@ -51,7 +51,7 @@ typedef struct {
     uint8_t candidate[16],retry[128];
     int retry_len;
     unsigned skipped,seq,reports,dropped,interval;
-    int64_t next_us,release_us,connected_at;
+    int64_t next_us,release_us,connected_at,grip_after;
     uint16_t keys;
     int dx,dy;
 } side_t;
@@ -70,8 +70,85 @@ static uint16_t hid,rsp,cmd,cfg2;
 static nvs_handle_t nv;
 static int gap(struct ble_gap_event *e,void *arg);
 static int adv=-1,prefer=0;
-static int64_t rotate_at,restart_at;
+static int64_t rotate_at,restart_at,grip_resume_at;
 #include "controller_identity.h"
+#include "grip.h"
+static grip_t grip={.selected=GRIP_BOTH};
+static uint8_t saved_grip=GRIP_BOTH;
+static const char *const grip_names[]={"NONE","RIGHT","LEFT","BOTH"};
+// One opportunity per full setup session, even with saved bonds.
+// Never infer a grip request from an ordinary 5 ms game reconnect.
+static bool setup_used,auto_a=true;
+static bool grip_screen(void){
+    for(unsigned i=0;i<2;i++){
+        if((grip.selected&(1u<<i)) && (!ONLINE(&pad[i]) || pad[i].interval!=12))
+            return false;
+    }
+    return grip.selected!=0;
+}
+static bool grip_initialized(void){
+    for(unsigned i=0;i<2;i++)
+        if((grip.selected&(1u<<i)) && !pad[i].setup_query)return false;
+    return true;
+}
+static const char *grip_phase(void){
+    if(grip.feedback_until)return "feedback";
+    if(grip.confirm_at)return "confirming";
+    if(grip.a_until)return "pressing_a";
+    return grip.deadline?"waiting":grip.release_at?"holding":grip.retry_at?"retry":"idle";
+}
+static void grip_status(void){
+    printf("GRIP %s saved=%s state=%s attempt=%u feedback=%u auto_a=%u a_sent=%u rebuilt=%u\n",
+        grip_names[grip.selected],grip_names[saved_grip],
+        grip_phase(),grip.attempt,grip.feedback,auto_a,grip.a_sent,grip.rebuilt);
+}
+static void cancel_grip(void){
+    if(!grip_active(&grip))return;
+    grip_stop(&grip);
+    grip_status();
+}
+// Releasing a horizontal assignment requires both links to go down.
+// Offer the left identity first, retaining the normal rotation fallback.
+static void restart_pair(int64_t now){
+    prefer=1;
+    grip_resume_at=now+1400000;
+    if(adv>=0 && ble_gap_adv_active() && !ble_gap_adv_stop())
+        adv=advertising_side=-1;
+    for(int i=0;i<2;i++)
+        if(ONLINE(&pad[i]))ble_gap_terminate(pad[i].conn,BLE_ERR_REM_USER_CONN_TERM);
+}
+static void service_grip(int64_t now){
+    if(now<grip_resume_at || !grip_active(&grip))return;
+    uint8_t connected=0,ready=0;
+    for(unsigned i=0;i<2;i++){
+        const side_t *j=&pad[i];
+        if(ONLINE(j))connected|=1u<<i;
+        if(j->enabled && j->encrypted && j->streaming && j->subscribed && j->reports
+            && (!j->retry_len || grip.attempt) && now>=j->grip_after)
+            ready|=1u<<i;
+    }
+    if(connected==grip.selected && !grip_screen()){
+        if(grip.attempt || ready==grip.selected || now>=grip.deadline)cancel_grip();
+        return;
+    }
+    if(grip_rebuild_due(&grip,now) &&
+       (!grip.attempt || (ready==GRIP_BOTH && grip_screen() && grip_initialized()))){
+        printf("REBUILD BOTH %s\n",grip.attempt?"NO_FEEDBACK":"LINK_TIMEOUT");
+        grip_rebuild(&grip);
+        restart_pair(now);
+        grip_status();
+        return;
+    }
+    const char *prev=grip_phase();
+    // The grip screen is inferred, not readable. Require a late setup
+    // query from each selected controller before allowing a single automatic A.
+    bool allow_a=auto_a && grip_screen() && grip_initialized();
+    if(grip_tick(&grip,connected,ready,now,allow_a)){
+        setup_used=true;
+        printf("CHORD %s\n",grip_names[grip.selected]);
+        grip_status();
+    }else if(strcmp(prev,grip_phase()))grip_status();
+}
 static int install_key(ble_addr_t peer,const uint8_t *ltk){
     struct ble_store_value_sec sec={.peer_addr=peer,.key_size=16,
         .ltk_present=1,.authenticated=1,.sc=1};
@@ -83,7 +160,7 @@ static int install_key(ble_addr_t peer,const uint8_t *ltk){
 // NimBLE indexes a peripheral LTK by central address. Bring up one link at
 // a time and install that side's key before accepting its connection.
 static void next_ad(int64_t now){
-    if(now<restart_at)return;
+    if(now<restart_at || now<grip_resume_at)return;
     for(int i=0;i<2;i++){
         if(ONLINE(&pad[i]) && !pad[i].encrypted && now-pad[i].connected_at<12000000)return;
     }
@@ -176,15 +253,37 @@ static void command(side_t *j,const uint8_t *d,int size){
         }
         break;
     }
-    case 0x0c02: if(!j->left){stream_at=esp_timer_get_time();motion_reset();} j->streaming=j->encrypted; j->next_us=0; len=4; break;
+    case 0x0c02:
+        if(!j->left){stream_at=esp_timer_get_time();motion_reset();}
+        // Reports start before the console finishes setting up the grip.
+        // Use a bounded fallback for hosts that omit the late 01/0c query.
+        if(!j->streaming)j->grip_after=esp_timer_get_time()+5000000;
+        j->streaming=j->encrypted; j->next_us=0; len=4; break;
     case 0x0c04: len=4; break;
     case 0x1001: if(j->left) RESPONSE(L_RSP_10_01); else RESPONSE(RSP_10_01);break;
     case 0x0801: RESPONSE(RSP_08_01);break;
     case 0x1103: if(j->left) RESPONSE(L_RSP_11_03); else RESPONSE(RSP_11_03);break;
     case 0x1101: if(j->left) RESPONSE(L_RSP_11_01); else RESPONSE(RSP_11_01);break;
-    case 0x010c: if(j->left) RESPONSE(L_RSP_01_0C); else RESPONSE(RSP_01_0C);break;
+    case 0x010c:
+        // A second controller can report before the grip screen accepts L+R.
+        // Delay only the newly initialized link, never a later manual retry.
+        if(j->streaming && !j->setup_query){
+            j->setup_query=true;
+            // A late left setup was often followed by a missed first L+R.
+            // Give just that path another second before pressing the chord.
+            bool late_left=grip.from_single && grip.deadline && j->left && pad[0].setup_query;
+            j->grip_after=esp_timer_get_time()+(late_left ? 1400000 : 400000);
+            if(!setup_used && j->enabled && grip_screen() && grip_initialized()){
+                setup_used=true;
+                if(!grip_active(&grip))grip_arm(&grip,grip.selected,esp_timer_get_time());
+            }
+        }
+        if(j->left) RESPONSE(L_RSP_01_0C); else RESPONSE(RSP_01_0C);break;
     case 0x1601: len=24;break;
-    case 0x0907: case 0x0802: case 0x0a02: case 0x0a08: len=0; break;
+    case 0x0a02:
+        if(n==4)grip_feedback(&grip,j->left);
+        len=0;break;
+    case 0x0907: case 0x0802: case 0x0a08: len=0; break;
     default: break;
     }
     int rc=send_packet(j,rsp,b,len+8);
@@ -245,6 +344,7 @@ static int gap(struct ble_gap_event *e,void *arg){
         if(e->connect.status)break;
         j->connected_at=esp_timer_get_time();
         j->conn=e->connect.conn_handle;
+        if(!j->enabled){ble_gap_terminate(j->conn,BLE_ERR_REM_USER_CONN_TERM);break;}
         if(!ble_gap_conn_find(j->conn,&desc)){
             j->interval=desc.conn_itvl;
             printf("PEER type=%d oui=%02x%02x%02x\n",desc.peer_id_addr.type,desc.peer_id_addr.val[5],desc.peer_id_addr.val[4],desc.peer_id_addr.val[3]);
@@ -252,8 +352,14 @@ static int gap(struct ble_gap_event *e,void *arg){
         j->seq=j->reports=j->dropped=0;
         break;
     case BLE_GAP_EVENT_DISCONNECT:
+        if(grip_can_rebuild(&grip) && grip.deadline && j->interval==12 &&
+           e->disconnect.reason==BLE_HS_HCI_ERR(BLE_ERR_CONN_SPVN_TMO))
+            grip.link_timeouts++;
         printf("%s DISCONNECT reason=%d sent=%u\n",j->name,e->disconnect.reason,j->reports);
         j->conn=BLE_HS_CONN_HANDLE_NONE;
+        j->grip_after=0;j->setup_query=false;
+        if(!ONLINE(&pad[0]) && !ONLINE(&pad[1]))setup_used=false;
+        if(grip.attempt)cancel_grip();
         if(!j->left)motion_reset();
         j->streaming=j->have_key=j->encrypted=j->pending=j->subscribed=false;j->retry_len=0;j->skipped=0;
         memset(j->candidate,0,sizeof j->candidate);
@@ -275,6 +381,7 @@ static int gap(struct ble_gap_event *e,void *arg){
                 j->bond.peer=desc.peer_id_addr;
                 memcpy(j->bond.key,j->candidate,16);
                 j->bonded=true;j->pending=false;
+                if(j->enabled)grip_arm(&grip,grip.selected,esp_timer_get_time());
                 esp_err_t rc=nvs_set_blob(nv,j->name,&j->bond,sizeof j->bond);
                 if(!rc) rc=nvs_commit(nv);
                 printf("SAVE %s\n",esp_err_to_name(rc));
@@ -294,6 +401,7 @@ static int gap(struct ble_gap_event *e,void *arg){
 #include "hid_host.h"
 #include "motion_control.h"
 static void status(void){
+    grip_status();
     bind_status();
     motion_status();
     report_status();
@@ -306,10 +414,72 @@ static void status(void){
 }
 static void input(side_t *j,unsigned buttons,int x,int y,int ms){
     if(!j->streaming || !j->encrypted || !j->subscribed)return;
+    if(buttons && j->enabled)cancel_grip();
     j->keys=buttons;j->dx=x;j->dy=y;
     j->release_us=esp_timer_get_time()+ms*1000;
 }
+static void select_grip(uint8_t target,bool persist){
+    if(persist && saved_grip!=target){
+        esp_err_t rc=nvs_set_u8(nv,"grip",target);
+        if(!rc)rc=nvs_commit(nv);
+        if(rc){printf("GRIP_ERR %s\n",esp_err_to_name(rc));return;}
+        saved_grip=target;
+    }
+    if(grip.selected!=target){
+        // A horizontal player assignment can survive L+R while that link
+        // stays up. Release the old assignment before advertising the pair.
+        bool regroup=persist && target==GRIP_BOTH && grip.selected &&
+                     (ONLINE(&pad[0]) || ONLINE(&pad[1]));
+        int64_t now=esp_timer_get_time();
+        bool pairing=regroup && grip_screen() && pad[0].bonded && pad[1].bonded;
+        grip_resume_at=0;
+        grip=(grip_t){.selected=target};
+        if(pairing)grip_begin_pair(&grip,now);
+        else if(persist)grip_arm(&grip,target,now);
+        for(int i=0;i<2;i++){
+            side_t *j=&pad[i];
+            j->enabled=!!(target&(1u<<i));
+            j->keys=j->dx=j->dy=0;
+            observed[i]=0;
+            if(!j->enabled && ONLINE(j))ble_gap_terminate(j->conn,BLE_ERR_REM_USER_CONN_TERM);
+        }
+        if(regroup)restart_pair(now);
+        else if(adv>=0 && !pad[adv].enabled && ble_gap_adv_active() && !ble_gap_adv_stop())
+            adv=advertising_side=-1;
+        restart_at=0;
+    }
+    grip_status();
+}
 static void serial_line(const char *line){
+    if(!strncmp(line,"AUTO_A ",7)){
+        if(strcmp(line+7,"0") && strcmp(line+7,"1")){puts("AUTO_A_ERR INVALID");return;}
+        bool on=line[7]=='1';
+        if(!on && (grip.confirm_at || grip.a_until || (grip.feedback_until && !grip_can_rebuild(&grip))))cancel_grip();
+        if(on!=auto_a){
+            esp_err_t rc=nvs_set_u8(nv,"auto_a",on);
+            if(!rc)rc=nvs_commit(nv);
+            if(rc){printf("AUTO_A_ERR %s\n",esp_err_to_name(rc));grip_status();return;}
+            // Enabling during a reconnect must not confirm the old grip.
+            if(grip_active(&grip))grip.suppress_a=true;
+            auto_a=on;
+        }
+        printf("AUTO_A_OK %u\n",auto_a);
+        grip_status();
+        return;
+    }
+    if(!strncmp(line,"GRIP ",5)){
+        for(unsigned i=1;i<=GRIP_BOTH;i++){
+            if(!strcmp(line+5,grip_names[i])){select_grip(i,true);return;}
+        }
+        puts("GRIP_ERR INVALID");return;
+    }
+    if(!strcmp(line,"REGROUP")){
+        if(grip.selected && !grip_active(&grip)){
+            grip_arm(&grip,grip.selected,esp_timer_get_time());
+            grip_status();
+        }
+        return;
+    }
     if(twin_line(line)||motion_line(line)||hid_line(line))return;
     if(!strcmp(line,"?")){status();return;}
     if(!strcmp(line,"LR")){
@@ -321,14 +491,10 @@ static void serial_line(const char *line){
     if(!strcmp(line,"SLR") || !strcmp(line,"SLL")){
         input(&pad[line[2]=='L'],0xc000,0,0,450);return;
     }
-    if(!strcmp(line,"BOTH"))restart_at=0;
-    if(!strcmp(line,"ONLYR")||!strcmp(line,"ONLYL")||!strcmp(line,"NONE")||!strcmp(line,"BOTH")){
-        for(int i=0;i<2;i++){
-            side_t *j=&pad[i];
-            j->enabled=line[0]=='B'||(line[0]=='O'&&line[4]==(i?'L':'R'));
-            if(!j->enabled && ONLINE(j))ble_gap_terminate(j->conn,BLE_ERR_REM_USER_CONN_TERM);
-        }
-        return;
+    // Compatibility commands remain temporary and do not inject buttons.
+    const char *legacy[]={"NONE","ONLYR","ONLYL","BOTH"};
+    for(unsigned i=0;i<4;i++){
+        if(!strcmp(line,legacy[i])){select_grip(i,false);return;}
     }
     unsigned l,r;int lx,ly,rx,ry;
     if(sscanf(line,"D %4x %5d %5d %4x %5d %5d",&l,&lx,&ly,&r,&rx,&ry)==6
@@ -355,6 +521,9 @@ static void service_side(side_t *j,int64_t now){
         }else memcpy(r,REAL_REPORTS[mode==MODE_STICK?12+j->seq%(REPORT_COUNT-12):25+j->seq%13],sizeof r);
         int x=j->dx,y=j->dy;uint16_t mask=j->keys;
         hid_mix(j->left,&mask,&x,&y,now);
+        if(mask && j->enabled)cancel_grip();
+        mask|=grip_buttons(&grip,j->left,now);
+        if(!j->enabled){mask=0;x=y=0;}
         if(now-viewed<180000)observed[j->left]|=mask;
         r[0]=j->seq++;r[1]=0x20;r[2]=mask;r[3]=mask>>8;r[4]=7;
         uint32_t stick=((j->left?2081:2124)+x)|(((j->left?2088:1960)+y)<<12);
@@ -363,7 +532,10 @@ static void service_side(side_t *j,int64_t now){
             memset(r+9,0,4);r[13]=0xff;if(!j->left)r[14]=0;
         }else motion_report(r,now);
         int rc=send_packet(j,hid,r,sizeof r);
-        if(rc){if(!j->dropped++) printf("REPORT rc=%d\n",rc);}else j->reports++;
+        if(rc){if(!j->dropped++) printf("REPORT rc=%d\n",rc);}else{
+            j->reports++;
+            if(grip_active(&grip))grip_submitted(&grip,j->left,mask,now);
+        }
         unsigned period=j->interval*1250;
         j->next_us+=period;
         if(j->next_us<=now)j->next_us=now+period;
@@ -396,6 +568,7 @@ static void input_tick(struct ble_npl_event *ev){
     int64_t now=esp_timer_get_time();
 
     hid_poll(now);
+    service_grip(now);
     static unsigned first;
     first^=1;
     service_side(&pad[first],now);
@@ -411,7 +584,8 @@ static void sync_cb(void){
 
     motion_load();
     hid_init();
-    restart_at=0;
+    // Give the first USB setup a head start on a fresh board.
+    restart_at=(!pad[0].bonded && !pad[1].bonded)?esp_timer_get_time()+6000000:0;
     if(!hold_until)next_ad(esp_timer_get_time());
     status();
     ble_npl_callout_reset(&tick,10);
@@ -431,7 +605,12 @@ void app_main(void){
     usb_serial_jtag_vfs_use_driver();
     ESP_ERROR_CHECK(nvs_flash_init());
     ESP_ERROR_CHECK(nvs_open("xd2joy",NVS_READWRITE,&nv));
+    uint8_t stored;
+    if(nvs_get_u8(nv,"auto_a",&stored)==ESP_OK)auto_a=stored==1;
+    if(nvs_get_u8(nv,"grip",&stored)==ESP_OK && stored>=1 && stored<=GRIP_BOTH)
+        grip.selected=saved_grip=stored;
     for(int i=0;i<2;i++){
+        pad[i].enabled=!!(saved_grip&(1u<<i));
         side_t *j=&pad[i]; size_t n=sizeof j->bond;
         j->bonded=nvs_get_blob(nv,j->name,&j->bond,&n)==ESP_OK && n==sizeof j->bond;
     }

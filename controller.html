@@ -59,7 +59,11 @@ input[type=number]{max-width:76px!important;font:14px Consolas,monospace!importa
 .stack{display:grid;gap:16px}.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 .item{border-top:1px solid var(--line);padding:12px 0}.item:first-child{border:0}.item:last-child{padding-bottom:0}
 pre{max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-all;background:#101216;border-radius:9px;padding:16px;margin:0;font:13px/1.7 Consolas,monospace;color:#b7c5d7}
-.banner{border-radius:9px;background:#262d35;color:#c9d3e1;padding:10px 15px;margin-bottom:15px}.warn,#dirty{color:#ffbf83}
+.titleLine{display:flex;align-items:center;gap:16px;flex:1;min-width:0;min-height:36px}
+.titleLine h1{flex:none}
+#notice{position:relative;color:#b5c9d8;font-size:13px;line-height:18px;max-height:36px;overflow:auto;padding-left:21px;text-wrap:balance}
+#notice:not(:empty)::before{content:"i";position:absolute;left:0;top:2px;width:12px;height:12px;border:1px solid currentColor;border-radius:50%;color:var(--blue);text-align:center;font:600 10px/12px sans-serif}
+.warn,#dirty{color:#ffbf83}
 #toast{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);border-radius:11px;padding:12px 20px;background:#def2ff;color:#14242e;box-shadow:0 8px 30px #08090c55;z-index:10;max-width:94vw}
 dialog{width:min(480px,95%);color:inherit;border:1px solid #414956;padding:24px;border-radius:16px;background:#191d24}dialog::backdrop{background:#020406ac;backdrop-filter:blur(4px)}
 #mapping{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;display:grid}#mapping .item{padding:9px 0;font-size:13px}
@@ -69,7 +73,7 @@ dialog{width:min(480px,95%);color:inherit;border:1px solid #414956;padding:24px;
 @media(max-width:1040px){aside{position:static;flex-direction:row;align-items:center;width:100%;gap:14px;padding:10px 14px;border-bottom:1px solid var(--line)}aside nav{display:flex;gap:3px;overflow:auto}aside footer{display:none}aside nav button{padding:9px;white-space:nowrap;gap:6px}aside nav button:nth-child(4){margin:0}.dashboard{grid-template-columns:minmax(0,1.2fr) minmax(325px,1fr)}main{margin:0}.title{padding:15px 0}#top>div{min-height:58px}}
 @media(max-width:810px){.dashboard,.cols,#actions,#mapping{grid-template-columns:1fr}aside{flex-wrap:wrap;gap:6px}aside nav{flex-basis:100%}#top>div{gap:8px}#states{font-size:12px;gap:6px 14px}#stage{min-height:0}.title{gap:8px}.title h1{font-size:21px}article{padding:16px}#hero header{padding:14px}#hero footer{padding:12px}#hero footer button{padding:6px}#short{display:none}.wrap,#top>div{padding-inline:12px}#top{position:static}.tile{display:grid}}
 @media(max-width:810px){aside nav{display:grid;grid-template-columns:repeat(3,1fr)}aside nav button{justify-content:center;font-size:13px;padding:6px 3px}#hero footer{display:grid;grid-template-columns:1fr 1fr}.wrap #hero header{gap:5px}}
-@media(min-width:1050px) and (max-height:790px){.title{padding:14px 0}#actions{margin-top:14px}#stage svg.pad{max-height:380px}}
+@media(min-width:1050px) and (max-height:790px){.title{padding:14px 0}#actions{margin-top:14px}#stage svg.pad{max-height:348px}#modeCard{gap:12px;padding:17px 19px}#actions article{padding-block:13px}}
 
 .analog{cursor:grab}.analog.grabbing{cursor:grabbing}
 .analog.tilted .halo{opacity:1;filter:drop-shadow(0 0 3px currentColor)}
@@ -78,22 +82,68 @@ dialog{width:min(480px,95%);color:inherit;border:1px solid #414956;padding:24px;
 #pcState{font-size:12px}#actions button{white-space:nowrap}
 #guide{font-size:12px}#actions article{gap:10px}
 @media(max-width:1280px){#actions article{padding:12px}#actions button{padding:6px 10px}.tile{display:none}}
+#hero header{padding:12px 19px 8px}
+#hero header button{min-height:30px;padding:3px 9px}
+#confirmLabel{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:#c3cdd9;cursor:pointer}
+#confirmLabel input{margin:0}
+@media(max-width:470px){#confirmLabel{font-size:12px;gap:5px}#hero header h2{font-size:15px}#hero header .ico{display:none}#hero header #mapEdit{font-size:12px;padding-inline:2px}}
+#grips{display:grid;grid-template-columns:repeat(3,1fr);background:#101216;border-radius:12px;padding:4px;margin:0 18px;gap:4px}
+#grips button{color:var(--mut);background:none;border-color:transparent;padding:7px 2px;gap:9px}
+#grips button:hover{background:#21262d}
+#grips button[aria-pressed=true]{color:#f6fbff;background:#28343e;border-color:#466174}
+#grips button[data-grip-choice=LEFT][aria-pressed=true]{background:#203743;border-color:#396779;color:var(--blue)}
+#grips button[data-grip-choice=RIGHT][aria-pressed=true]{background:#402d2a;border-color:#794638;color:var(--red)}
+.half{display:inline-block;width:8px;height:17px;border-radius:7px 1px 1px 7px;background:var(--blue);vertical-align:middle}
+.half.r{transform:rotate(180deg);background:var(--red);margin-left:2px}
+#home[data-grip=LEFT] #stage{background:radial-gradient(ellipse,#29557147,transparent 67%)}
+#home[data-grip=RIGHT] #stage{background:radial-gradient(ellipse,#773a2747,transparent 67%)}
+#hero footer{display:flex;flex-wrap:nowrap;padding:10px 18px}
+#gripStatus{font-size:13px}#guide{display:block;margin-top:3px}
+#regroup{flex:none}#leftKeys{display:flex;gap:18px;flex-direction:column}
+#leftList .split{padding:15px 0;border-bottom:1px solid var(--line);font-size:14px}
+#leftList kbd{font-size:14px;color:var(--blue);white-space:pre}
+#leftKeys button{align-self:flex-start;color:var(--blue);padding-left:0;margin-top:auto}
+@media(max-width:560px){#grips{margin:0 9px;gap:2px}#grips button{font-size:12px;gap:4px}#hero footer{padding:10px 12px}#guide{font-size:11px}#hero header{padding:9px 13px}#hero footer button{padding:2px;font-size:12px}#regroup svg{display:none}}
+@media(max-width:810px){
+ .titleLine{flex-basis:100%;gap:12px}
+ .title .row{margin-left:auto}
+ #notice{font-size:12px}
+}
+@media(max-width:420px){
+ .titleLine{min-height:54px}
+ #notice{max-height:54px}
+}
 </style></head><body>
 <aside>
 <div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><g transform="skewX(-10) translate(3 0)"><path fill="#68d9ff" fill-rule="evenodd" d="M16 3H11Q2 3 2 13V32H16ZM11.8 11a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/><path fill="#ff8062" fill-rule="evenodd" d="M20 33h5q9 0 9-10V4H20ZM30 25a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></g></svg>TwinJoy</div>
 <nav id="nav"></nav>
-<footer>双手柄控制台<br><span id="version">等待连接设备</span><br><a href="https://github.com/desktopsetup/XD2Joy" target="_blank" rel="noopener">基于 XD2Joy ↗</a></footer>
+<footer>手柄控制台<br><span id="version">等待连接设备</span><br><a href="https://github.com/desktopsetup/XD2Joy" target="_blank" rel="noopener">基于 XD2Joy ↗</a></footer>
 </aside>
 <main>
 <div id="top"><div class="split"><div class="row" id="states"><span id="usb">串口未连接</span><span id="left">左手柄</span><span id="right">右手柄</span><span id="mouse">蓝牙鼠标</span><span id="keyboard">蓝牙键盘</span></div><button class="primary" id="open"></button></div></div>
 <div class="wrap">
-<header class="split title"><h1 id="heading">手柄总览</h1><div class="row tight"><small id="dirty"></small><select id="profilePick" aria-label="应用本地配置"></select><button id="save" class="primary" data-need="usb" data-icon="save">保存到板子</button></div></header>
-<div class="banner" id="notice" role="status">使用桌面版 Edge 或 Chrome 连接设备，在串口列表中选择开发板。</div>
+<header class="split title">
+<div class="titleLine"><h1 id="heading">手柄总览</h1><div id="notice" role="status">使用桌面版 Edge 或 Chrome 连接设备，在串口列表中选择开发板。</div></div>
+<div class="row tight"><small id="dirty"></small><select id="profilePick" aria-label="应用本地配置"></select><button id="save" class="primary" data-need="usb" data-icon="save">保存到板子</button></div>
+</header>
 <section id="home">
 <div class="dashboard">
-<article id="hero"><header class="split"><h2>双手柄</h2><small id="guide">连接后可点击按键测试</small></header>
+<article id="hero">
+<header class="split"><h2>手柄模式</h2>
+<div class="row tight"><label id="confirmLabel" title="检测到组合反馈后自动确认一次。双手柄按 A，单左横握按 ↓，单右横握按 X。设置保存在开发板上。" hidden><span id="confirmText">组合后自动按 A</span><input type="checkbox" role="switch" id="autoA" disabled></label>
+<button class="plain" id="mapEdit" data-icon="keys">改键</button></div></header>
+<div role="group" id="grips" aria-label="手柄模式">
+<button data-grip-choice="LEFT"><i class="half l"></i>仅左手柄</button>
+<button data-grip-choice="BOTH"><span><i class="half l"></i><i class="half r"></i></span>左右手柄</button>
+<button data-grip-choice="RIGHT"><i class="half r"></i>仅右手柄</button>
+</div>
 <div id="stage"></div>
-<footer class="split"><button id="lr" class="on" data-need="both" data-icon="link">合并 L + R</button><button id="sll" data-need="L">单左 SL + SR</button><button id="slr" data-need="R">单右 SL + SR</button><button class="plain" id="mapEdit" data-go="keys">改键 ↗</button></footer></article>
+<footer class="split"><div><span class="lamp" role="status" id="gripStatus"></span><small id="guide"></small></div><button class="plain" id="regroup" data-icon="reset">重新组合</button></footer>
+</article>
+<article id="leftKeys"><div class="split"><h2>常用键位</h2><small>电脑键盘</small></div>
+<div id="leftList"></div>
+<p>仅左手柄模式下可使用左摇杆、方向键和肩键。需要控制鼠标光标或使用体感时，请选择包含右手柄的模式。</p>
+<button class="plain" data-go="keys">查看按键映射 ↗</button></article>
 <article id="modeCard"><div class="split"><h2>鼠标模式</h2><small id="modeInfo">等待读取</small></div>
 <div class="segment" id="modes" role="group" aria-label="鼠标模式" aria-describedby="modeTip"></div>
 <small id="modeTip" role="note" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 6v.3"/></svg><span id="modeTipText"></span></small>
@@ -122,7 +172,7 @@ dialog{width:min(480px,95%);color:inherit;border:1px solid #414956;padding:24px;
 </section>
 <section id="profiles" class="stack" hidden><article class="stack"><h2>本地配置</h2><p>保存当前模式、灵敏度、按钮映射和电脑转发参数。切换配置会立即应用，点击“保存到板子”可设为开机配置。电脑键鼠设置只在本浏览器保存。</p><form class="row" id="create"><input class="grow" id="profileName" maxlength="32" required placeholder="输入游戏或方案名" aria-label="配置名"><button class="primary" data-need="usb">保存当前配置</button></form><div id="list"></div></article></section>
 <section id="system" class="stack" hidden>
-<article class="stack"><div class="split"><h2>手柄连接</h2><div class="row"><button id="pair" data-need="usb">双侧</button><button id="onlyl" data-need="usb">仅左侧</button><button id="onlyr" data-need="usb">仅右侧</button></div></div><p>切换为单侧会断开另一侧。重启恢复双侧。在主机的“更改握法／顺序”中，点击总览里的合并 L + R，再点 A。</p><pre id="stats">等待设备</pre></article>
+<article class="stack"><h2>手柄连接</h2><p>在「手柄总览」选择手柄模式。切换模式时请先在 Switch 2 打开「更改握法／顺序」。如果主机没有识别出握法，可点击「重新组合」。</p><pre id="stats">等待设备</pre></article>
 <article class="stack"><div class="split"><h2>串口记录</h2><button id="clear">清空记录</button></div><pre id="log"></pre><p>网页通过 Web Serial 访问开发板。总览页连接后启用键盘，按 Esc 暂停。切换窗口会释放按键和摇杆。直连不依赖网页，断开串口后仍可用。</p></article>
 </section>
 </div></main>
@@ -187,7 +237,7 @@ let writer,reader,port,reading,closing=false,opening=false,pcMode='',mx=0,my=0,h
 let toastTimer,scanTimer,pinTimer,saveTimer,holdUntil=0,scanning=false,saving=false
 const down=new Set(),held=new Map(),pulses=new Map()
 function toast(t){clearTimeout(toastTimer);txt('toast',t);$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,3200)}
-function notice(t){$('notice').hidden=!t;txt('notice',t)}
+function notice(t){if($('notice').textContent!==t)txt('notice',t)}
 function log(t){let box=$('log');box.textContent=(box.textContent+new Date().toLocaleTimeString()+'  '+t+'\n').slice(-10000);box.scrollTop=box.scrollHeight}
 function modal(title,body,action,button='确定'){
  stopPC();txt('dtitle',title);$('dinner').replaceChildren(body);txt('ok',button)
@@ -196,6 +246,117 @@ function modal(title,body,action,button='确定'){
  $('dialog').showModal()
 }
 function confirmAction(title,text,fn){const p=document.createElement('p');p.textContent=text;modal(title,p,fn)}
+// The board owns the saved grip. Only an explicit offline choice overrides it.
+const grips={LEFT:'仅左手柄',BOTH:'左右手柄',RIGHT:'仅右手柄'}
+const gripCommand={LEFT:'ONLYL',BOTH:'BOTH',RIGHT:'ONLYR'}
+const chordCommand={LEFT:'SLL',BOTH:'LR',RIGHT:'SLR'}
+let chordTimer,gripAttempt=0,gripRebuilt=false,lastChord='',grip='BOTH',preset='',nativeGrip=false,gripState='',pendingGrip='',gripTimer,legacyUntil=0
+const wantsSide=k=>grip==='BOTH'||grip[0]===k
+const activeKey=i=>wantsSide(isLeft(i)?'L':'R')
+const gripReady=()=>['L','R'].every(k=>wantsSide(k)?ready[k]:sides[k]?.conn==='0')
+function displayGrip(next){
+ if(grip!==next){
+  lastChord='';stopPC();editing=false;grip=next
+  if(grip==='LEFT'&&page==='scope')go('home')
+  drawPad()
+  if(page==='keys')buildMap()
+ }
+ $('home').dataset.grip=grip
+ $('left').hidden=grip==='RIGHT';$('right').hidden=grip==='LEFT'
+ $('modeCard').hidden=grip==='LEFT';$('leftKeys').hidden=grip!=='LEFT'
+ $('nav').querySelector('[data-go=scope]').hidden=grip==='LEFT'
+ all('[data-grip-choice]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.gripChoice===grip))
+}
+let autoA=null,autoPending=null,autoTimer,aSent=false
+function showAuto(){
+ $('confirmLabel').hidden=autoA===null
+ const action=grip==='BOTH'?'组合后自动按 A':'横握后自动确认'
+ if($('confirmText').textContent!==action)txt('confirmText',action)
+ $('autoA').checked=autoPending??autoA??false
+ $('autoA').disabled=!online||closing||autoPending!==null
+}
+function finishAuto(){
+ clearTimeout(autoTimer);autoPending=null;showAuto()
+}
+$('autoA').onchange=()=>{
+ if(!online||autoA===null||autoPending!==null)return showAuto()
+ autoPending=$('autoA').checked;showAuto()
+ send('AUTO_A '+Number(autoPending))
+ autoTimer=setTimeout(()=>{finishAuto();send('?');toast('未收到保存确认，正在重新读取开关')},2500)
+}
+function gripInfo(){
+ showAuto()
+ const chord=grip==='BOTH'?'L + R':'SL + SR'
+ const label=grip==='BOTH'?'双手柄':grip==='LEFT'?'左手柄':'右手柄'
+ const waiting=gripState==='waiting'||legacyUntil>performance.now()
+ const retry=gripState==='retry'
+ const count=grip==='BOTH'&&gripAttempt?' · 第 '+gripAttempt+' 次':''
+ const good=online&&gripReady()
+ const confirming=gripState==='feedback'||gripState==='confirming'||gripState==='pressing_a'
+ const done=good&&aSent&&['L','R'].every(k=>!wantsSide(k)||sides[k]?.us==='5000')
+ const msg=pendingGrip?'正在切换…':!online?(preset?'连接设备后应用所选模式':'默认双手柄，连接后读取上次选择'):
+ gripState==='feedback'?'等待主机反馈':
+ confirming?(gripState==='confirming'?'组合键已松开，准备确认':'正在自动确认'):
+ retry?'已松开，准备第 '+(gripAttempt+1)+' 次 L + R':
+ gripState==='holding'?'正在按住 '+chord+count:
+ waiting&&gripRebuilt?'正在重新连接双手柄，连接后再试 L + R':waiting?'就绪后自动发送 '+chord:
+ !good?'正在等待'+label:done?label+'已自动确认':aSent?'已发送确认键 · 请查看主机':lastChord&&gripAttempt>=3?'已尝试 3 次 · 请查看主机提示':lastChord?'已发送 '+lastChord+' · 请在主机上确认':label+'已就绪'
+ if($('gripStatus').textContent!==msg)txt('gripStatus',msg)
+ $('gripStatus').classList.toggle('live',good&&!pendingGrip)
+ $('regroup').hidden=!online
+ $('regroup').disabled=!good||!!pendingGrip||waiting||retry||confirming||gripState==='holding'
+ all('[data-grip-choice]').forEach(b=>b.disabled=!!pendingGrip||opening||closing)
+}
+function resetGrip(){
+ autoA=null;aSent=false;finishAuto()
+ clearTimeout(gripTimer);clearTimeout(chordTimer);gripAttempt=0;gripRebuilt=false;lastChord='';pendingGrip=preset=gripState='';nativeGrip=false;legacyUntil=0
+ displayGrip('BOTH')
+}
+function requestGrip(next){
+ stopPC();editing=false
+ pendingGrip=next
+ if(!nativeGrip)legacyUntil=performance.now()+30000
+ send(nativeGrip?'GRIP '+next:gripCommand[next]);send('?')
+ clearTimeout(gripTimer)
+ gripTimer=setTimeout(()=>{
+  pendingGrip='';legacyUntil=0;send('?');statusUI();toast('未收到切换确认，请检查设备连接')
+ },4500)
+ statusUI()
+}
+function readGrip(value,state,attempt=0){
+ if(!Object.hasOwn(grips,value))return
+ if(preset){
+  const choice=preset;preset=''
+  if(choice!==value){requestGrip(choice);return}
+ }
+ if(pendingGrip&&value!==pendingGrip)return
+ clearTimeout(gripTimer);pendingGrip='';gripState=state;gripAttempt=attempt
+ displayGrip(value)
+ if(!nativeGrip&&legacyUntil&&gripReady()){
+  if(performance.now()<legacyUntil)send(chordCommand[grip])
+  legacyUntil=0
+ }
+}
+all('[data-grip-choice]').forEach(b=>b.onclick=()=>{
+ const next=b.dataset.gripChoice
+ if(!online){preset=next;displayGrip(next);statusUI();return}
+ if(next!==grip)requestGrip(next)
+})
+$('regroup').onclick=()=>{
+ if(!gripReady())return
+ send(nativeGrip?'REGROUP':chordCommand[grip])
+ toast('已请求重新组合，请查看主机画面')
+}
+function leftShortcuts(){
+ $('leftList').replaceChildren()
+ for(const [title,keys] of [['左摇杆','W A S D'],['十字键',[0,1,2,3]],['L / ZL',[4,5]],['SL / SR',[20,21]],['− / LS',[6,7]]]){
+  const row=document.createElement('div'),kbd=document.createElement('kbd')
+  row.className='split'
+  kbd.textContent=Array.isArray(keys)?keys.map(i=>keyName(pc.codes[i])).join('   '):keys
+  row.append(title,kbd);$('leftList').append(row)
+ }
+}
+
 function go(dest){
  if(page!==dest){stopPC();editing=false;statusUI()}
  page=dest;armed=-1
@@ -213,14 +374,18 @@ $('modes').innerHTML=modes.map((v,i)=>`<button id="m${i}" data-need="R">${icon([
 // Vector controls. Each key is a separate focusable hit area.
 function drawPad(){
  const grad=(id,a,b,rad=false)=>`<${rad?'radialGradient':'linearGradient'} id="${id}" ${rad?'cx=".38" cy=".25"':'x2=".55" y2="1"'}><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></${rad?'radialGradient':'linearGradient'}>`
- let art=`<svg viewBox="0 0 600 372" class="pad" role="group" aria-label="左右手柄"><defs>
+ const single=grip!=='BOTH'
+ let art=`<svg viewBox="${single?'0 0 460 316':'0 0 600 372'}" class="pad" role="group" aria-label="${grips[grip]}"><defs>
  ${grad('shell','#424952','#20242c')+grad('btn','#464d58','#14171d')+grad('rim','#666d75','#161a22')+grad('top','#454b54','#252932',true)}
  <filter id="shadow" x="-40%" width="180%" y="-30%" height="180%"><feDropShadow dx="0" dy="10" stdDeviation="9" flood-opacity=".46"/></filter>
  </defs>`
  const circle=(r,fill,stroke='none',sw=1,cl='')=>`<circle r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" class="${cl}"/>`
  for(const left of [true,false]){
-  let x=left?175:425,color=left?'#63d9ff':'#ff7959'
-  art+=`<g transform="translate(${x} 0)" style="color:${color}" font-family="Segoe UI,Microsoft Yahei,sans-serif" text-anchor="middle">
+  if(!wantsSide(left?'L':'R'))continue
+  const angle=single?(left?-90:90):0
+  const transform=single?'translate(230 156) rotate('+angle+') translate(0 -183)':'translate('+(left?175:425)+' 0)'
+  let color=left?'#63d9ff':'#ff7959'
+  art+=`<g transform="${transform}" style="color:${color}" font-family="Segoe UI,Microsoft Yahei,sans-serif" text-anchor="middle">
   <g transform="scale(${left?1:-1} 1)" filter="url(#shadow)">
    <path d="M-50 74Q-46 25 -14 24H28L38 70Z" fill="#181b21" stroke="#565c66"/>
    <path d="M-66 127V98Q-66 37 -10 37H48Q62 37 62 51V324Q62 340 46 340H-7Q-66 340 -66 272Z" fill="#0c0f14" stroke="#080a0e" stroke-width="3"/>
@@ -244,7 +409,7 @@ function drawPad(){
   for(const [i,px,py] of [[left?0:10,0,-33],[left?1:9,0,33],[left?2:11,-33,0],[left?3:8,33,0]])art+=key(i,dx+px,dy+py)
   if(left)art+='<rect x="11" y="264" width="24" height="24" rx="5" fill="#262b32" stroke="#101217"/><circle cx="23" cy="276" r="7" fill="#13161b"/>'
   else art+=key(18,-24,278,12,'round','⌂')+key(19,-24,311,11)
-  for(const [i,y,sign] of [[left?5:13,35,1],[left?4:12,72,1]]){
+  for(const [i,y,sign] of [[left?5:13,single?40:35,1],[left?4:12,single?96:72,1]]){
    const flip=(left?-1:1)*sign,xx=sign===1?112:92
    art+=`<path stroke="#59606c" stroke-width="1" d="M${flip*(xx-21)} ${y}h${-flip*34}" stroke-dasharray="3 3"/><circle cx="${flip*(xx-54)}" cy="${y}" r="2" fill="currentColor"/>`
    art+=key(i,flip*xx,y,11,'wide')
@@ -259,15 +424,29 @@ function drawPad(){
      <text class="legend" y="4" fill="currentColor" font-size="12" font-weight="700">${names[i]}</text>
     </g>`
   }
+  if(single){art+='</g>';continue}
   art+=`<text y="361" font-size="12" font-weight="600" letter-spacing="1.4" fill="currentColor">JOY-CON  ${left?'L':'R'}</text></g>`
  }
  $('stage').innerHTML=art+'</svg>'
+ if(single){
+  const undo=grip==='LEFT'?90:-90
+  const readout=$('stage').querySelector('.readout')
+  readout.setAttribute('transform','rotate('+undo+' '+readout.getAttribute('x')+' 0)')
+  all('#stage .legend').forEach(t=>{
+   const i=+t.parentNode.dataset.key
+   if(t.parentNode.classList.contains('rail')||[4,5,12,13].includes(i)){
+    const key=t.parentNode
+    key.setAttribute('transform',key.getAttribute('transform')+' rotate('+undo+')')
+   }else if(i>=4)t.setAttribute('transform','rotate('+undo+')')
+  })
+ }
+ leftShortcuts()
  all('[data-key]').forEach(bindPad)
 }
 // Stick positions are offsets in the fixed SVG coordinate system, never screen pixels.
 const drags=new Map(),sticks=[7,15]
 function moveCap(i,x,y){
- $('stick'+i).setAttribute('transform','translate('+(x/110)+' '+(-y/110)+')')
+ $('stick'+i)?.setAttribute('transform','translate('+(x/110)+' '+(-y/110)+')')
 }
 function beginDrag(b,i,e){
  if(drags.has(i))return
@@ -372,6 +551,7 @@ const modeTips={
  'ESP32-C6':'切换鼠标模式时，C6 模拟的手柄通常会与 Switch 2 保持连接。顶部仍显示「在线」时，可直接继续操作。'
 }
 function statusUI(){
+ gripInfo()
  function status(id,s,ok){txt(id,s);$(id).classList.toggle('live',!!ok)}
  status('usb',online?board+' 已连接':port?'正在连接':'串口未连接',online)
  for(const side of ['L','R']){
@@ -390,14 +570,14 @@ function statusUI(){
  txt('version',online?'固件 '+fw:'等待连接设备')
  if(!online)editing=false
  resumeKeyboard()
- txt('mapEdit',editing?'完成改键':'改键')
+ if($('mapEdit').textContent!==(editing?'完成改键':'改键'))$('mapEdit').innerHTML=icon('keys')+(editing?'完成改键':'改键')
  $('mapEdit').className=editing?'on':'plain'
- txt('guide',editing?'选择图中的目标键，不发送测试按键':!online?'连接后可点击按键测试':'拖动摇杆控制方向 · 单击按下 · 松手回中')
+ txt('guide',editing?'点选目标按键，设置直连映射':!online?'可先选择模式，再连接开发板':!nativeGrip?'当前固件仅临时切换，保持网页连接':['waiting','holding','retry','feedback','confirming','pressing_a'].includes(gripState)?'请留在「更改握法／顺序」页面':grip==='BOTH'?'切换模式会自动保存 · 拖动摇杆，松手回中':'横握确认键为 '+(grip==='LEFT'?'↓':'X')+' · 切换模式会自动保存')
  txt('modeInfo',ready.R?'右手柄':online?'右手柄未就绪':'等待读取')
- const tip=online?modeTips[board]||'':''
+ const tip=online&&grip!=='LEFT'?modeTips[board]||'':''
  if($('modeTipText').textContent!==tip)txt('modeTipText',tip)
  $('modeTip').hidden=!tip
- txt('stats',Object.entries(sides).map(([k,a])=>(k==='L'?'左':'右')+'手柄　'+(ready[k]?'已就绪':'未就绪')+'　连接间隔 '+a.us/1000+' ms　已提交 '+a.sent+'　失败 '+a.drop).join('\n')+(online?'\n指针帧 '+lastMotion.pointer+'　体感帧 '+lastMotion.rotation+'　设备 '+board+'　固件 '+fw:'等待设备'))
+ txt('stats',Object.entries(sides).filter(([k])=>wantsSide(k)).map(([k,a])=>(k==='L'?'左':'右')+'手柄　'+(ready[k]?'已就绪':'未就绪')+'　连接间隔 '+a.us/1000+' ms　已提交 '+a.sent+'　失败 '+a.drop).join('\n')+(online?'\n指针帧 '+lastMotion.pointer+'　体感帧 '+lastMotion.rotation+'　设备 '+board+'　固件 '+fw:'等待设备'))
  $('open').innerHTML=icon('plug')+(port?'断开串口':'连接设备')
  $('open').className=port?'':'primary'
  txt('dirty',!online?'':dirty?'未保存到板子':'')
@@ -414,7 +594,7 @@ function mouseTarget(t,i){
  const swap=cfg.mode===1&&(cfg.flags&8)
  return [swap?12:13,swap?13:12,15,9,8,10,11][i]
 }
-function btnDest(t,i){return t===21?'禁用':keyLabel(mouseTarget(t,i))}
+function btnDest(t,i){return t===21?'禁用':activeKey(mouseTarget(t,i))?keyLabel(mouseTarget(t,i)):'另一侧'}
 function syncOptions(){
  all('#options input[type=range]').forEach(r=>{
   let id=r.id,n=$('n'+id),v=id==='local'?pc.gain:cfg[id]
@@ -476,7 +656,7 @@ $('save').onclick=()=>{
 function buildMap(){
  armed=-1
  all('[data-source]').forEach(b=>b.classList.toggle('on',+b.dataset.source===src))
- txt('mapHint',src===2?'点击电脑按键重新录入。左侧 SL / SR 默认 V / B，右侧默认 Z / X。WASD 固定控制左摇杆。更改保存在此浏览器，按 Esc 取消录入。':extended?
+ txt('mapHint',grip!=='BOTH'?grips[grip]+'模式 · 仅可选择当前手柄的目标键。其他手柄的已有配置会保留。':src===2?'点击电脑按键重新录入。左侧 SL / SR 默认 V / B，右侧默认 Z / X。WASD 固定控制左摇杆。更改保存在此浏览器，按 Esc 取消录入。':extended?
  (src===0?'选择直连鼠标各按键的目标。自定义按键优先于模式默认值。':'将直连键盘的常用键分配到左右手柄。WASD 固定控制左摇杆。')+' 改动立即生效，保存到板子后重启沿用。':'请连接 v1.0 固件启用直连改键。')
  const box=$('mapping');box.replaceChildren()
  function row(name,control){
@@ -486,9 +666,14 @@ function buildMap(){
  }
  function list(i,key,ar){
   const sel=document.createElement('select')
-  sel.add(new Option('默认 · '+(i<7?btnDest(0,i):keyLabel(i-7)),0))
-  names.forEach((name,n)=>{if(src===2||n<boardInputs-7)sel.add(new Option(labelFor(n),destId(n)))})
-  sel.add(new Option('禁用',21));sel.value=ar[i]
+  const def=i<7?mouseTarget(0,i):i-7
+  sel.add(new Option(activeKey(def)?'默认 · '+keyLabel(def):'默认 · 当前模式不生效',0))
+  names.forEach((name,n)=>{if(activeKey(n)&&(src===2||n<boardInputs-7))sel.add(new Option(labelFor(n),destId(n)))})
+  sel.add(new Option('禁用',21))
+  if(ar[i]&&ar[i]!==21&&!activeKey(destIndex(ar[i]))){
+   const other=new Option('另一侧 · 暂不生效',ar[i]);other.disabled=true;sel.add(other)
+  }
+  sel.value=ar[i]
   if(src!==2)sel.dataset.need='ext'
   sel.onchange=()=>{ar[i]=+sel.value;if(src===2)persist('pc',pc);else{change(bind());syncOptions()}}
   row(key,sel)
@@ -496,13 +681,14 @@ function buildMap(){
  if(src!==1)mnames.forEach((k,i)=>list(i,k,src===2?pc.mouse:cfg.bind))
  if(src===1)codes.slice(0,boardInputs-7).forEach((k,i)=>list(i+7,keyName(k),cfg.bind))
  if(src===2)names.forEach((n,i)=>{
-  let b=document.createElement('button');b.textContent=keyName(pc.codes[i]);b.onclick=()=>{buildMap();armed=i;all('#mapping button')[i].textContent='请按键…'}
+  if(!activeKey(i))return
+  let b=document.createElement('button');b.dataset.target=i;b.textContent=keyName(pc.codes[i]);b.onclick=()=>{buildMap();armed=i;$('mapping').querySelector('[data-target="'+i+'"]').textContent='请按键…'}
   row(labelFor(i),b)
  })
  enable()
 }
 all('[data-source]').forEach(b=>b.onclick=()=>{src=+b.dataset.source;buildMap()})
-$('resetMap').onclick=()=>confirmAction('重置此组映射','恢复当前输入设备的默认按键，其他组不变。',()=>{
+$('resetMap').onclick=()=>confirmAction('重置此组映射','恢复当前输入设备在左右两侧的默认按键，其他输入设备不变。',()=>{
  if(src===2){pc.codes=[...codes];pc.mouse.fill(0);persist('pc',pc);drawPad()}
  else{cfg.bind.fill(0,src?7:0,src?29:7);change(bind());syncOptions()}
  buildMap()
@@ -561,11 +747,34 @@ $('scan').onclick=()=>{
  clearTimeout(scanTimer);scanTimer=setTimeout(()=>{scanning=false;enable()},14000)
 }
 for(let id of ['mute','mute2'])$(id).onclick=()=>send(paused?'PLAY':'MUTE')
-for(const id of ['lr','sll','slr','onlyl','onlyr','pair'])$(id).onclick=()=>{send(id==='pair'?'BOTH':id.toUpperCase());toast('已发送 '+$(id).textContent)}
 $('clear').onclick=()=>txt('log','')
 function fields(l){return Object.fromEntries(l.split(' ').slice(1).map(s=>s.split('=')))}
 function parse(l){
  if(!l)return
+ if(l.startsWith('AUTO_A_OK ')){
+  autoA=l.endsWith(' 1');finishAuto()
+  toast(autoA?'已保存，下次组合后自动确认':'已关闭自动确认，已保存到板子');return
+ }
+ if(l.startsWith('AUTO_A_ERR ')){
+  finishAuto();log(l);toast('自动确认设置保存失败');send('?');return
+ }
+ if(l.startsWith('GRIP_ERR ')){
+  clearTimeout(gripTimer);pendingGrip='';toast('手柄模式未保存，请检查串口记录');log(l);send('?');return
+ }
+ if(/^GRIP (LEFT|RIGHT|BOTH) /.test(l)){
+  nativeGrip=true
+  const info=fields(l)
+  autoA=info.auto_a===undefined?null:info.auto_a==='1'
+  aSent=info.a_sent==='1';gripRebuilt=info.rebuilt==='1'
+  readGrip(l.split(' ')[1],info.state,+info.attempt||0)
+  statusUI();return
+ }
+ if(l.startsWith('CHORD ')){
+  aSent=false;gripState='holding';lastChord=l==='CHORD BOTH'?'L + R':'SL + SR';log(l);gripInfo()
+  clearTimeout(chordTimer);chordTimer=setTimeout(()=>{lastChord='';gripInfo()},10000)
+  if(page!=='home'&&!autoA&&gripAttempt===0)toast('已发送 '+lastChord+'，请在主机上确认握法')
+  setTimeout(()=>{if(online)send('?')},l==='CHORD BOTH'?2100:550);return
+ }
  if(l.startsWith('VIEW ')){
   const a=l.slice(5).split(' ').map(Number)
   if(a.length!==12||!a.every(Number.isFinite))return
@@ -610,14 +819,16 @@ function parse(l){
   const [,chip,k,version]=sideHeader
   const a=sides[k]=fields(l),was=ready[k]
   board='ESP32-'+chip;fw=version
-  ready[k]=a.stream==='1'&&a.enc==='1'&&a.sub==='1'
-  if(was&&!ready[k]){stopPC();paint([0,0,0,0,0,0])}
+  ready[k]=a.enabled!=='0'&&a.conn!=='0'&&a.stream==='1'&&a.enc==='1'&&a.sub==='1'
+  if(was&&!ready[k]){lastChord='';stopPC();paint([0,0,0,0,0,0])}
   lastStatus=performance.now()
   if(!online){online=true;initial=!!lastMotion.mode&&!!dev.M;notice('');options()}
   if(!initial&&lastMotion.mode&&dev.M)initial=true
   if(online&&sides.L&&sides.R){
-   if(!ready.R&&!ready.L)notice('正在等待 Switch 2，请在主机打开“更改握法／顺序”。')
-   else if(!ready.R)notice('右手柄未就绪，鼠标模式暂不可用。可在“连接与诊断”恢复双侧。')
+   if(!nativeGrip&&k==='L')readGrip(sides.L.enabled==='0'?'RIGHT':sides.R.enabled==='0'?'LEFT':'BOTH','')
+   if(!gripReady())notice(grip==='BOTH'&&gripState==='waiting'?
+    '正在回连，请停留在「更改握法／顺序」。两侧就绪后自动按 L\u00a0+\u00a0R。':
+    '在 Switch 2 打开「手柄 → 更改握法／顺序」，等待所选手柄上线。')
    else notice('')
   }
   statusUI();return
@@ -666,6 +877,7 @@ async function closePort(reason='已断开串口。蓝牙直连仍可独立工�
  port=writer=reader=reading=null;online=initial=opening=closing=extended=dirty=paused=scanning=saving=false
  clearTimeout(saveTimer);clearTimeout(scanTimer);txt('pin','');txt('hint','已配对设备会自动重连。')
  cfg=fresh();ready={L:false,R:false};dev={};sides={};lastMotion={};board=fw='';boardInputs=27;holdUntil=0;trail=[]
+ resetGrip()
  if($('dialog').open)$('dialog').close()
  selection();statusUI();options();paint([0,0,0,0,0,0]);notice(reason)
  if(page==='keys')buildMap()
@@ -700,7 +912,7 @@ let keyboardWanted=true
 const quickKeys=new Map()
 function showPC(){
  const kb=pcMode==='kb',both=pcMode==='both'
- txt('pcState',both?'键鼠转发 · Esc 退出':kb?'WASD 已启用 · Esc 暂停':editing?'改键中':keyboardWanted?'等待手柄连接':'键盘已暂停')
+ txt('pcState',both?'键鼠转发 · Esc 退出':kb?(grip==='RIGHT'?'键盘已启用 · Esc 暂停':'WASD 已启用 · Esc 暂停'):editing?'改键中':keyboardWanted?'等待手柄连接':'键盘已暂停')
  txt('kb',kb?'暂停键盘':both?'仅键盘':'启用键盘')
  $('kb').classList.toggle('on',kb)
  $('kb').setAttribute('aria-pressed',kb)
@@ -756,6 +968,7 @@ function shortcut(e){
   if(k==='Escape')return buildMap()
   if([...gameDirections,'F6','F7','F8','F9','Tab','MetaLeft','MetaRight'].includes(k)||!k)return toast('该键已保留，请换一个')
   let j=pc.codes.indexOf(k)
+  if(j!==-1&&!activeKey(j))return toast('该键已分配给另一侧，请在双手柄模式调整')
   if(j!==-1&&j!==armed)pc.codes[j]=pc.codes[armed]
   pc.codes[armed]=k;persist('pc',pc);buildMap();drawPad();return
  }
@@ -769,6 +982,7 @@ function shortcut(e){
  if(action>=0){
   e.preventDefault();e.stopPropagation()
   if(e.repeat)return
+  if(grip==='LEFT')return
   if(!ready.R)return toast(online?'请先连接右手柄':'请先连接设备')
   if(action===3)return cfg.mode===2?center():toast('请先切到陀螺仪模式，再回正')
   if(e.target instanceof HTMLInputElement&&e.target.type==='number')e.target.blur()
@@ -782,6 +996,7 @@ function shortcut(e){
   if(!keyboardWanted&&!e.repeat)toast('键盘已暂停，请点击“启用键盘”')
   return
  }
+ if(!activeKey(index))return
  if(!ready[isLeft(index)?'L':'R']){if(!e.repeat)toast('该侧手柄尚未就绪');return}
  e.preventDefault()
  if(e.repeat||down.has(k))return
@@ -811,7 +1026,7 @@ function sendFrame(){
  const now=performance.now()
  for(const [key,expiry] of quickKeys)if(now>=expiry)quickKeys.delete(key)
  let left=0,right=0
- function press(i){if(isLeft(i))left|=masks[i];else right|=masks[i]}
+ function press(i){if(!activeKey(i))return;if(isLeft(i))left|=masks[i];else right|=masks[i]}
  for(let i of held.values())press(i)
  for(let [i,end] of pulses)if(performance.now()<end)press(i);else pulses.delete(i)
  pc.codes.forEach((k,i)=>{if(keyDown(k))press(i)})
@@ -820,11 +1035,11 @@ function sendFrame(){
   if(t!==21)press(mouseTarget(t,i))
  }
  const l=drags.get(7),r=drags.get(15)
- const lx=l?.moved?l.x:(keyDown('KeyD')-keyDown('KeyA'))*1350
- const ly=l?.moved?l.y:(keyDown('KeyW')-keyDown('KeyS'))*1350
- const x=r?.moved?r.x:cfg.mode?0:asNum(mx*pc.gain,-1500,1500)
- const y=r?.moved?r.y:cfg.mode?0:asNum(-my*pc.gain,-1500,1500)
- let move=cfg.mode&&(mx||my)?'\nMOVE '+asNum(mx,-32767,32767)+' '+asNum(my,-32767,32767):''
+ const lx=grip==='RIGHT'?0:l?.moved?l.x:(keyDown('KeyD')-keyDown('KeyA'))*1350
+ const ly=grip==='RIGHT'?0:l?.moved?l.y:(keyDown('KeyW')-keyDown('KeyS'))*1350
+ const x=grip==='LEFT'?0:r?.moved?r.x:cfg.mode?0:asNum(mx*pc.gain,-1500,1500)
+ const y=grip==='LEFT'?0:r?.moved?r.y:cfg.mode?0:asNum(-my*pc.gain,-1500,1500)
+ let move=grip!=='LEFT'&&cfg.mode&&(mx||my)?'\nMOVE '+asNum(mx,-32767,32767)+' '+asNum(my,-32767,32767):''
  mx=my=0
  const pressed=!!(left||right||lx||ly||x||y)
  if(pressed||had||move){
@@ -889,7 +1104,7 @@ function quickBind(i){
  text.textContent='选择一个直连输入，将其指向 '+names[i]+'。其他输入保留原有功能。'
  choice.setAttribute('aria-label','直连输入')
  for(let [j,label] of [...mnames,...codes.slice(0,boardInputs-7).map(c=>'键盘 '+keyName(c))].entries()){
-  let current=cfg.bind[j]?cfg.bind[j]===21?'禁用':keyLabel(destIndex(cfg.bind[j])):j<7?btnDest(0,j):keyLabel(j-7)
+  let current=cfg.bind[j]?cfg.bind[j]===21?'禁用':(activeKey(destIndex(cfg.bind[j]))?keyLabel(destIndex(cfg.bind[j])):'另一侧'):j<7?btnDest(0,j):activeKey(j-7)?keyLabel(j-7):'另一侧'
   choice.add(new Option(label+'　当前 → '+current,j))
   if(j<7&&current===keyLabel(i))choice.value=j
  }
@@ -907,6 +1122,6 @@ $('mapEdit').onclick=()=>{
 }
 
 
-drawPad();options();refreshProfiles();statusUI();go('home')
+displayGrip('BOTH');drawPad();options();refreshProfiles();statusUI();go('home')
 if(!navigator.serial)notice('当前浏览器无法访问串口，请用桌面版 Edge 或 Chrome 打开此文件。')
 </script></body></html>

@@ -135,6 +135,8 @@ static bool twin_line(const char *line){
             }
             hid_mix(i==1,key+i,x+i,y+i,now);
             if(now-viewed<180000)key[i]|=observed[i];
+            key[i]|=grip_buttons(&grip,i,now);
+            if(!pad[i].enabled){key[i]=0;x[i]=y[i]=0;}
             observed[i]=0;
         }
         viewed=now;
