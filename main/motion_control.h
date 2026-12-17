@@ -17,14 +17,18 @@ static void motion_set(int m){
 }
 static void motion_load(void){
     size_t size=sizeof binds;
-    // Leave the old 27-byte key untouched for a v1.0 rollback.
-    if(nvs_get_blob(nv,"twinbind11",binds,&size)!=ESP_OK || size!=INPUTS){
+    // Keep prior NVS keys intact. Newly appended map entries default to zero.
+    if(nvs_get_blob(nv,"twinbind15",binds,&size)!=ESP_OK || size!=INPUTS){
         memset(binds,0,sizeof binds);
-        size=LEGACY_INPUTS;
-        if(nvs_get_blob(nv,"twinbind",binds,&size)!=ESP_OK || size!=LEGACY_INPUTS)
+        size=RAIL_INPUTS;
+        if(nvs_get_blob(nv,"twinbind11",binds,&size)!=ESP_OK || size!=RAIL_INPUTS){
             memset(binds,0,sizeof binds);
+            size=LEGACY_INPUTS;
+            if(nvs_get_blob(nv,"twinbind",binds,&size)!=ESP_OK || size!=LEGACY_INPUTS)
+                memset(binds,0,sizeof binds);
+        }
     }
-    for(unsigned i=0;i<sizeof binds;i++)if(binds[i]>LEFT_SR)binds[i]=0;
+    for(unsigned i=0;i<sizeof binds;i++)if(binds[i]>BACK_R)binds[i]=0;
     motion_settings_t cfg;
     size_t n=sizeof cfg;
     mouse_gain=420;accel_on=true;swap_mouse=true;
@@ -53,7 +57,7 @@ static bool motion_line(const char *line){
         motion_settings_t cfg={1,mode,mouse_gain,jm_gain,gain,
             accel_on|(invert_x<<1)|(invert_y<<2)|(swap_mouse<<3)};
         esp_err_t rc=nvs_set_blob(nv,"motion",&cfg,sizeof cfg);
-        if(!rc)rc=nvs_set_blob(nv,"twinbind11",binds,sizeof binds);
+        if(!rc)rc=nvs_set_blob(nv,"twinbind15",binds,sizeof binds);
         if(!rc)rc=nvs_commit(nv);
         printf("MOTION_SAVE %s\n",esp_err_to_name(rc));
     }else return false;

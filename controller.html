@@ -131,6 +131,17 @@ dialog{width:min(480px,95%);color:inherit;border:1px solid #414956;padding:24px;
 #amiList .amiBlank{padding:48px 18px;text-align:center;border:1px dashed #414954;border-radius:12px;color:var(--mut);line-height:1.9}
 @media(min-width:811px) and (max-width:1140px){aside nav{gap:2px}aside nav button{gap:6px;padding:8px 5px}}
 @media(max-width:810px){#amiPanel{order:-1}#amiList .amiRow{gap:7px;padding:8px}.amiRow img,.amiThumb{display:none}}
+#appearance article{min-width:0}
+.palette{display:grid;grid-template-columns:26% 1fr;gap:16px;align-items:center}
+.palette svg{width:100%;max-height:202px;filter:drop-shadow(0 6px 6px #0005)}
+.palette label{flex:1;display:flex;align-items:center;gap:8px;padding:6px 0}
+.palette label span{margin-right:auto}
+.palette input[type=color]{width:48px;min-height:34px;padding:2px;cursor:pointer}
+.palette input[type=text]{width:84px;padding:6px 7px;min-height:34px;font:14px monospace;text-transform:uppercase}
+.palette input:invalid{border-color:var(--red)}
+@media(max-width:1140px){#appearance .cols{grid-template-columns:1fr}}
+@media(min-width:500px) and (max-width:810px){aside nav{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:499px){aside nav{grid-template-columns:repeat(2,1fr)}.palette input[type=color]{width:36px}#appearance .palette{gap:8px;grid-template-columns:20% 1fr}}
 </style></head><body>
 <aside>
 <div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><g transform="skewX(-10) translate(3 0)"><path fill="#68d9ff" fill-rule="evenodd" d="M16 3H11Q2 3 2 13V32H16ZM11.8 11a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/><path fill="#ff8062" fill-rule="evenodd" d="M20 33h5q9 0 9-10V4H20ZM30 25a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></g></svg>TwinJoy</div>
@@ -214,6 +225,16 @@ dialog{width:min(480px,95%);color:inherit;border:1px solid #414956;padding:24px;
   </article>
  </div>
 </section>
+<section id="appearance" class="stack" hidden>
+<article class="stack">
+<label class="split"><strong>模拟充电握把</strong><input type="checkbox" id="charging"></label>
+<p>仅在左右手柄一起使用时生效。开启后，总览会显示 GL、GR 背键。请在主机「设置 → 手柄与外设 → GL/GR 键的设置」分配功能。已打开的游戏可能需要重启。</p>
+</article>
+<div class="cols" id="palettes"></div>
+<article class="stack">
+<div class="split"><h2>应用到开发板</h2><div class="row"><button id="shellReset" data-icon="reset">恢复默认值</button><button class="primary" id="shellSave" data-icon="save" disabled>保存并回连</button></div></div>
+<p id="shellHint" role="status"></p>
+</article></section>
 <section id="profiles" class="stack" hidden><article class="stack"><h2>本地配置</h2><p>保存当前模式、灵敏度、按钮映射和电脑转发参数。切换配置会立即应用，点击“保存到板子”可设为开机配置。电脑键鼠设置只在本浏览器保存。</p><form class="row" id="create"><input class="grow" id="profileName" maxlength="32" required placeholder="输入游戏或方案名" aria-label="配置名"><button class="primary" data-need="usb">保存当前配置</button></form><div id="list"></div></article></section>
 <section id="system" class="stack" hidden>
 <article class="stack"><h2>手柄连接</h2><p>在「手柄总览」选择手柄模式。切换模式时请先在 Switch 2 打开「更改握法／顺序」。如果主机没有识别出握法，可点击「重新组合」。</p><pre id="stats">等待设备</pre></article>
@@ -226,6 +247,7 @@ dialog{width:min(480px,95%);color:inherit;border:1px solid #414956;padding:24px;
 'use strict'
 const $=id=>document.getElementById(id),all=q=>Array.from(document.querySelectorAll(q))
 const icons={
+appearance:'M12 3a9 9 0 1 0 0 18c4 0 0-6 4-6h2c5 0 4-12-6-12z M7 12h.2M10 8h.2M15 8h.2M18 11h.2',
 home:'M4 3h6v7H3V3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
 keys:'M3 8Q3 5 7 5H17Q21 5 21 9L22 17Q22 21 19 19L15 15H9L5 19Q2 21 2 17Z M6 10h4M8 8v4M15 11h.2M18 9h.2',
 pulse:'M2 12h5l3-9 4 18 3-9h5',
@@ -242,13 +264,13 @@ gyro:'M12 3a9 9 0 1 1-9 9M12 3 9 1m3 2L9 6M5 4l14 16M4 16Q-1 12 12 10T20 15'}
 icons.ami='M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z M8 7h5 M11 12q2 2 0 4 M14 10q4 4 0 8'
 icons.scope=icons.pulse;icons.ble=icons.bt
 const icon=k=>`<svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[k]}"/></svg>`
-const pages={home:'手柄总览',keys:'按键映射',scope:'运动监测',ble:'蓝牙设备',ami:'amiibo',profiles:'配置方案',system:'连接与诊断'}
+const pages={home:'手柄总览',keys:'按键映射',appearance:'外观与握把',scope:'运动监测',ble:'蓝牙设备',ami:'amiibo',profiles:'配置方案',system:'连接与诊断'}
 const modes=['右摇杆','原生鼠标','陀螺仪']
-const names=['↑','↓','←','→','L','ZL','−','LS','A','B','X','Y','R','ZR','+','RS','SL','SR','HOME','C','SL','SR']
-const masks=[8,1,4,2,16,32,64,128,2,1,8,4,16,32,64,128,32768,16384,256,4096,32768,16384]
-const codes=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyR','ShiftLeft','Backspace','KeyG','KeyJ','KeyK','KeyU','KeyI','KeyQ','KeyE','Enter','KeyF','KeyZ','KeyX','KeyH','KeyC','KeyV','KeyB']
+const names=['↑','↓','←','→','L','ZL','−','LS','A','B','X','Y','R','ZR','+','RS','SL','SR','HOME','C','SL','SR','截图','GL','GR']
+const masks=[8,1,4,2,16,32,64,128,2,1,8,4,16,32,64,128,32768,16384,256,4096,32768,16384,256,1024,1024]
+const codes=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyR','ShiftLeft','Backspace','KeyG','KeyJ','KeyK','KeyU','KeyI','KeyQ','KeyE','Enter','KeyF','KeyZ','KeyX','KeyH','KeyC','KeyV','KeyB','KeyP','KeyN','KeyM']
 // Keep legacy IDs and leave 21 reserved for "disabled".
-const isLeft=i=>i<8||i===20||i===21
+const isLeft=i=>i<8||[20,21,22,23].includes(i)
 const rail=i=>[16,17,20,21].includes(i)
 const labelFor=i=>(isLeft(i)?'左 · ':'右 · ')+names[i]
 const keyLabel=i=>rail(i)?labelFor(i):names[i]
@@ -258,7 +280,7 @@ let boardInputs=27
 const gameDirections=['KeyW','KeyA','KeyS','KeyD']
 function upgradePC(p){
  // Preserve existing assignments, including a previously customized V or B.
- const free=Array.from('NMOPTYLABCDEFGHIJKLMNOPQRSTUVWXYZ',c=>'Key'+c)
+ const free=Array.from('NMOPTYLABCDEFGHIJKLMNOPQRSTUVWXYZ',c=>'Key'+c).concat(['Comma','Period','Slash','BracketLeft','BracketRight'])
  for(let i=p.codes.length;i<codes.length;i++){
   const available=k=>!p.codes.includes(k)&&!gameDirections.includes(k)
   p.codes.push(available(codes[i])?codes[i]:free.find(k=>available(k)&&!codes.slice(i+1).includes(k)))
@@ -270,12 +292,12 @@ const asNum=(v,lo,hi)=>Math.max(lo,Math.min(hi,Math.round(Number(v)||0)))
 const txt=(id,t)=>$(id).textContent=t
 function stored(k,d){try{return JSON.parse(localStorage.getItem('tj1-'+k))??d}catch{return d}}
 function persist(k,v){try{localStorage.setItem('tj1-'+k,JSON.stringify(v));return true}catch{toast('浏览器无法保存，请检查本地存储权限');return false}}
-const fresh=()=>({mode:0,mg:420,gg:32,flags:9,gain:44,bind:Array(29).fill(0)})
+const fresh=()=>({mode:0,mg:420,gg:32,flags:9,gain:44,bind:Array(32).fill(0)})
 let cfg=fresh(),pc=stored('pc',{codes:[...codes],gain:44,mouse:Array(7).fill(0)}),profiles=stored('profiles',[])
 upgradePC(pc)
 for(const p of profiles){
  upgradePC(p.pc)
- while(p.cfg.bind.length<29)p.cfg.bind.push(0)
+ while(p.cfg.bind.length<32)p.cfg.bind.push(0)
 }
 let page='home',src=0,armed=-1,extended=false,online=false,paused=false,dirty=false,initial=false,board='',fw='',ready={R:false,L:false},sides={},dev={},lastMotion={}
 let writer,reader,port,reading,closing=false,opening=false,pcMode='',mx=0,my=0,had=false,lastAxes=[0,0,0,0,0,0],lastView=0
@@ -297,7 +319,8 @@ const gripCommand={LEFT:'ONLYL',BOTH:'BOTH',RIGHT:'ONLYR'}
 const chordCommand={LEFT:'SLL',BOTH:'LR',RIGHT:'SLR'}
 let chordTimer,gripAttempt=0,gripRebuilt=false,lastChord='',grip='BOTH',preset='',nativeGrip=false,gripState='',pendingGrip='',gripTimer,legacyUntil=0
 const wantsSide=k=>grip==='BOTH'||grip[0]===k
-const activeKey=i=>wantsSide(isLeft(i)?'L':'R')
+const activeKey=i=>wantsSide(isLeft(i)?'L':'R')&&(i<22||!online||boardInputs===32)&&(i<23||grip==='BOTH')
+const backKeys=()=>grip==='BOTH'&&shellSaved.startsWith('1 ')
 const gripReady=()=>['L','R'].every(k=>wantsSide(k)?ready[k]:sides[k]?.conn==='0')
 function displayGrip(next){
  if(grip!==next){
@@ -394,7 +417,8 @@ $('regroup').onclick=()=>{
 }
 function leftShortcuts(){
  $('leftList').replaceChildren()
- for(const [title,keys] of [['左摇杆','W A S D'],['十字键',[0,1,2,3]],['L / ZL',[4,5]],['SL / SR',[20,21]],['− / LS',[6,7]]]){
+ for(const [title,keys] of [['左摇杆','W A S D'],['十字键',[0,1,2,3]],['L / ZL',[4,5]],['SL / SR',[20,21]],['− / LS',[6,7]],['截图',[22]]]){
+  if(title==='截图'&&!activeKey(22))continue
   const row=document.createElement('div'),kbd=document.createElement('kbd')
   row.className='split'
   kbd.textContent=Array.isArray(keys)?keys.map(i=>keyName(pc.codes[i])).join('   '):keys
@@ -408,7 +432,8 @@ function go(dest){
  for(const k in pages)$(k).hidden=k!==page
  all('#nav button').forEach(b=>b.classList.toggle('sel',b.dataset.go===page))
  txt('heading',pages[page])
- $('profilePick').parentElement.hidden=page==='ami'
+ $('profilePick').parentElement.hidden=page==='ami'||page==='appearance'
+ if(page==='appearance')shellUI()
  if(page==='ami'){cardPaint();if(online)send('AMI')}
  if(page==='keys')buildMap()
  if(page==='scope')plots()
@@ -419,6 +444,67 @@ all('[data-icon]').forEach(e=>e.insertAdjacentHTML('afterbegin',icon(e.dataset.i
 all('[data-go]').forEach(e=>e.onclick=()=>go(e.dataset.go))
 $('modes').innerHTML=modes.map((v,i)=>`<button id="m${i}" data-need="R">${icon(['stick','pointer','gyro'][i])}${v}<kbd>F${6+i} / ${i+1}</kbd></button>`).join('')
 // Vector controls. Each key is a separate focusable hit area.
+// Appearance is stored separately from mouse profiles. Polls must preserve edits.
+const shellDefault='0 323232aaaaaa9be1e6323232 323232aaaaaaff8c5f323232'
+let shellSaved='',shellPending='',shellTimer
+for(const title of ['左手柄','右手柄']){
+ $('palettes').insertAdjacentHTML('beforeend',`<article class="stack"><h2>${title}</h2><div class="palette">
+ <svg viewBox="0 0 78 180" aria-hidden="true"></svg><div>${['外壳','按键','滑轨','摇杆'].map(label=>`<div class="row"><label><span>${label}</span><input type="color" aria-label="${title}${label}"></label><input type="text" aria-label="${title}${label}色值" maxlength="7" pattern="#?[a-fA-F0-9]{6}" required spellcheck="false"></div>`).join('')}</div></div></article>`)
+}
+const wells=all('.palette input[type=color]'),hexes=all('.palette input[type=text]')
+function shellValue(){
+ return [+$('charging').checked,...[0,4].map(n=>wells.slice(n,n+4).map(w=>w.value.slice(1)).join(''))].join(' ')
+}
+function shellUI(){
+ const valid=hexes.every(el=>el.validity.valid),editable=online&&shellSaved&&!shellPending
+ all('#appearance input,#shellReset').forEach(el=>el.disabled=!editable)
+ $('shellSave').disabled=!editable||!valid||shellValue()===shellSaved
+ txt('shellHint',!online?'连接开发板后即可调整配色与握把。':!shellSaved?'需要支持外观设置的固件（v1.5 起）。':shellPending?'正在写入开发板…':!valid?'请输入六位十六进制色值，例如 #FF8059。':
+  (shellValue()===shellSaved?'当前设置已同步。':'有尚未保存的改动。')+'保存会让手柄短暂断开并自动回连，不会清除配对。可在主机「手柄」页面查看配色。')
+}
+function shellPreview(){
+ all('.palette svg').forEach((svg,i)=>{
+  const [body,button,rail,stick]=wells.slice(i*4,i*4+4).map(el=>el.value)
+  svg.innerHTML=`<g transform="${i?'translate(78 0) scale(-1 1)':''}">
+  <rect x="61" y="15" width="14" height="150" rx="6" fill="${rail}"/>
+  <path d="M3 43Q3 4 42 4H60Q68 4 68 12V168Q68 176 60 176H42Q3 176 3 137Z" fill="${body}" stroke="#ffffff45"/>
+  <rect x="46" y="17" width="13" height="5" rx="2" fill="${button}"/>
+  <g transform="translate(34 ${i?116:57})"><circle r="20" fill="#14171d" stroke="${rail}" stroke-width="3"/><circle r="16" fill="${stick}" stroke="#ffffff45"/></g>
+  <g transform="translate(34 ${i?57:116})" fill="${button}" stroke="#0007">${[[0,-16],[0,16],[-16,0],[16,0]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="7.2"/>`).join('')}</g></g>`
+ })
+ shellUI()
+}
+function shellEdit(val){
+ const [flag,...colors]=val.split(' ')
+ $('charging').checked=flag==='1'
+ colors.join('').match(/.{6}/g).forEach((v,i)=>{wells[i].value=hexes[i].value='#'+v})
+ shellPreview()
+}
+wells.forEach((w,i)=>{
+ w.oninput=()=>{hexes[i].value=w.value;shellPreview()}
+ hexes[i].oninput=()=>{if(hexes[i].validity.valid)w.value='#'+hexes[i].value.replace('#','');shellPreview()}
+})
+$('charging').onchange=shellUI
+$('shellReset').onclick=()=>shellEdit(shellDefault)
+$('shellSave').onclick=()=>{
+ if($('shellSave').disabled)return
+ shellPending=shellValue();shellUI()
+ shellTimer=setTimeout(()=>{shellPending='';shellUI();toast('未收到保存回读，正在查询');send('SHELL')},3500)
+ send('SHELL '+shellPending)
+}
+function shellParse(l){
+ if(l.startsWith('SHELL_ERR')){
+  clearTimeout(shellTimer);shellPending='';shellUI();toast('外观设置保存失败');log(l);return
+ }
+ const match=/^SHELL charging=([01]) left=([a-f\d]{24}) right=([a-f\d]{24})$/i.exec(l)
+ if(!match)return
+ const val=match.slice(1).join(' ').toLowerCase()
+ if(val===shellPending){clearTimeout(shellTimer);shellPending='';toast('设置已保存，等待手柄回连')}
+ if(val===shellSaved)return
+ shellSaved=val;shellEdit(val);drawPad()
+ if(page==='keys')buildMap()
+}
+shellEdit(shellDefault)
 function drawPad(){
  const grad=(id,a,b,rad=false)=>`<${rad?'radialGradient':'linearGradient'} id="${id}" ${rad?'cx=".38" cy=".25"':'x2=".55" y2="1"'}><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></${rad?'radialGradient':'linearGradient'}>`
  const single=grip!=='BOTH'
@@ -431,13 +517,17 @@ function drawPad(){
   if(!wantsSide(left?'L':'R'))continue
   const angle=single?(left?-90:90):0
   const transform=single?'translate(230 156) rotate('+angle+') translate(0 -183)':'translate('+(left?175:425)+' 0)'
+  const slot=left?1:2
+  const defaults=shellDefault.split(' ')[slot].match(/.{6}/g)
+  const [body,btn,railColor,stickColor]=(shellSaved||shellDefault).split(' ')[slot].match(/.{6}/g).map((v,i)=>v===defaults[i]?null:'#'+v)
+  const ink=btn&&btn.slice(1).match(/../g).reduce((sum,c,i)=>sum+parseInt(c,16)*[.299,.587,.114][i],0)>145?'#101216':'#edf2fa'
   let color=left?'#63d9ff':'#ff7959'
   art+=`<g transform="${transform}" style="color:${color}" font-family="Segoe UI,Microsoft Yahei,sans-serif" text-anchor="middle">
   <g transform="scale(${left?1:-1} 1)" filter="url(#shadow)">
    <path d="M-50 74Q-46 25 -14 24H28L38 70Z" fill="#181b21" stroke="#565c66"/>
    <path d="M-66 127V98Q-66 37 -10 37H48Q62 37 62 51V324Q62 340 46 340H-7Q-66 340 -66 272Z" fill="#0c0f14" stroke="#080a0e" stroke-width="3"/>
-   <rect x="56" y="57" width="12" height="262" rx="5" fill="currentColor"/>
-   <path d="M-65 122V99Q-65 41 -10 41H48Q56 41 56 49V327Q56 335 46 335H-7Q-65 335 -65 272Z" fill="url(#shell)" stroke="#626872" stroke-width="1.2"/>
+   <rect x="56" y="57" width="12" height="262" rx="5" fill="${railColor||color}"/>
+   <path d="M-65 122V99Q-65 41 -10 41H48Q56 41 56 49V327Q56 335 46 335H-7Q-65 335 -65 272Z" fill="${body||'url(#shell)'}" stroke="#626872" stroke-width="1.2"/>
    <path d="M-62 279V108Q-62 44 -9 44H48" fill="none" stroke="#ffffff28" stroke-width="2"/>
    <path d="M-62 134V272Q-62 330 -5 330H50" fill="none" stroke="#11151a" stroke-width="2" opacity=".5"/>
    <rect x="52" y="54" width="4" height="268" rx="2" fill="#171b20"/>
@@ -445,16 +535,22 @@ function drawPad(){
   </g>`
   function key(i,cx,cy,rad=15,shape='round',legend=names[i]){
    let stick=shape==='stick',wide=shape==='wide'
-   let content=wide?`<rect x="-21" y="-11" width="42" height="22" rx="8" fill="url(#btn)" stroke="#090b0e" class="cap"/><rect x="-22" y="-12" width="44" height="24" rx="9" fill="none" stroke="currentColor" stroke-width="2" class="halo"/>`:
-   circle(rad+1.8,'#0d1014','#ffffff20')+circle(rad,'url(#btn)','#666b74',.7,'cap')+circle(rad+2.5,'none','currentColor',2.3,'halo')
-   if(stick)content=circle(34,'#10141b','#17191e',2)+circle(31,'url(#rim)','currentColor',3)+`<g id="stick${i}">${circle(28,'#12151b','#06080a')+circle(26,'url(#top)','#484e57')+circle(22,'#ffffff05','#12161b',1.4)+circle(21,'none','#ffffff17')+circle(29,'none','currentColor',3,'halo')}</g><text class="readout" x="${left?-82:82}" y="4"></text>`
-   else content+=`<text class="legend" fill="#edf2fa" y="${wide?4:5}" style="font-weight:650;font-size:${wide?11:rad<=12?13:15}px">${legend}</text>`
+   let content=wide?`<rect x="-21" y="-11" width="42" height="22" rx="8" fill="${btn||'url(#btn)'}" stroke="#090b0e" class="cap"/><rect x="-22" y="-12" width="44" height="24" rx="9" fill="none" stroke="currentColor" stroke-width="2" class="halo"/>`:
+   circle(rad+1.8,'#0d1014','#ffffff20')+circle(rad,btn||'url(#btn)','#666b74',.7,'cap')+circle(rad+2.5,'none','currentColor',2.3,'halo')
+   if(stick)content=circle(34,'#10141b','#17191e',2)+circle(31,'url(#rim)','currentColor',3)+`<g id="stick${i}">${circle(28,'#12151b','#06080a')+circle(26,stickColor||'url(#top)','#484e57')+circle(22,'#ffffff05','#12161b',1.4)+circle(21,'none','#ffffff17')+circle(29,'none','currentColor',3,'halo')}</g><text class="readout" x="${left?-82:82}" y="4"></text>`
+   else content+=`<text class="legend" fill="${ink}" y="${wide?4:5}" style="font-weight:650;font-size:${wide?11:rad<=12?13:15}px">${legend}</text>`
    return `<g data-key="${i}" tabindex="0" role="button" aria-label="${keyLabel(i)}" transform="translate(${cx} ${cy})"><title>${keyLabel(i)} · ${keyName(pc.codes[i])}</title>${content}</g>`
   }
   const dx=left?-5:5,dy=left?215:125
   art+=key(left?6:14,left?31:-31,66,11)+key(left?7:15,dx,left?126:225,31,'stick')
   for(const [i,px,py] of [[left?0:10,0,-33],[left?1:9,0,33],[left?2:11,-33,0],[left?3:8,33,0]])art+=key(i,dx+px,dy+py)
-  if(left)art+='<rect x="11" y="264" width="24" height="24" rx="5" fill="#262b32" stroke="#101217"/><circle cx="23" cy="276" r="7" fill="#13161b"/>'
+  if(left){
+   const attrs=activeKey(22)?'data-key="22" role="button" aria-label="截图" tabindex="0"':''
+   art+=`<g ${attrs} transform="translate(23 276)"><title>截图 · ${keyName(pc.codes[22])}</title>
+    <rect class="cap" x="-12" y="-12" width="24" height="24" rx="5" fill="${btn||'#262b32'}" stroke="#101217"/>
+    <rect class="halo" x="-14" y="-14" width="28" height="28" rx="6" fill="none" stroke="currentColor" stroke-width="2"/>
+    ${circle(7,'#13161b','#ffffff50')}</g>`
+  }
   else art+=key(18,-24,278,12,'round','⌂')+key(19,-24,311,11)
   for(const [i,y,sign] of [[left?5:13,single?40:35,1],[left?4:12,single?96:72,1]]){
    const flip=(left?-1:1)*sign,xx=sign===1?112:92
@@ -466,10 +562,14 @@ function drawPad(){
    art+=`<path d="M${left?68:-68} ${y}h${left?10:-10}" stroke="currentColor" stroke-width="1.5"/>
     <g class="rail" data-key="${i}" role="button" aria-label="${labelFor(i)}" tabindex="0" transform="translate(${x} ${y})">
      <title>${labelFor(i)} · ${keyName(pc.codes[i])}</title>
-     <rect class="cap" x="-20" y="-14" width="40" height="28" rx="8" fill="url(#btn)" stroke="currentColor" stroke-opacity=".6"/>
+     <rect class="cap" x="-20" y="-14" width="40" height="28" rx="8" fill="${btn||'url(#btn)'}" stroke="currentColor" stroke-opacity=".6"/>
      <rect class="halo" x="-21" y="-15" width="42" height="30" rx="9" fill="none" stroke="currentColor" stroke-width="2"/>
-     <text class="legend" y="4" fill="currentColor" font-size="12" font-weight="700">${names[i]}</text>
+     <text class="legend" y="4" fill="${btn?ink:color}" font-size="12" font-weight="700">${names[i]}</text>
     </g>`
+  }
+  if(backKeys()){
+   const x=left?98:-98
+   art+=`<path stroke="#788191" d="M${left?53:-53} 277H${x}" stroke-dasharray="3 3"/>`+key(left?23:24,x,277,11,'wide')
   }
   if(single){art+='</g>';continue}
   art+=`<text y="361" font-size="12" font-weight="600" letter-spacing="1.4" fill="currentColor">JOY-CON  ${left?'L':'R'}</text></g>`
@@ -598,6 +698,7 @@ const modeTips={
  'ESP32-C6':'切换鼠标模式时，C6 模拟的手柄通常会与 Switch 2 保持连接。顶部仍显示「在线」时，可直接继续操作。'
 }
 function statusUI(){
+ if(page==='appearance')shellUI()
  gripInfo()
  function status(id,s,ok){txt(id,s);$(id).classList.toggle('live',!!ok)}
  status('usb',online?board+' 已连接':port?'正在连接':'串口未连接',online)
@@ -705,6 +806,7 @@ function buildMap(){
  all('[data-source]').forEach(b=>b.classList.toggle('on',+b.dataset.source===src))
  txt('mapHint',grip!=='BOTH'?grips[grip]+'模式 · 仅可选择当前手柄的目标键。其他手柄的已有配置会保留。':src===2?'点击电脑按键重新录入。左侧 SL / SR 默认 V / B，右侧默认 Z / X。WASD 固定控制左摇杆。更改保存在此浏览器，按 Esc 取消录入。':extended?
  (src===0?'选择直连鼠标各按键的目标。自定义按键优先于模式默认值。':'将直连键盘的常用键分配到左右手柄。WASD 固定控制左摇杆。')+' 改动立即生效，保存到板子后重启沿用。':'请连接 v1.0 固件启用直连改键。')
+ if(boardInputs===32&&grip==='BOTH'&&!backKeys())$('mapHint').textContent+=' GL / GR 需开启充电握把。'
  const box=$('mapping');box.replaceChildren()
  function row(name,control){
   let r=document.createElement('div'),label=document.createElement('span')
@@ -737,7 +839,7 @@ function buildMap(){
 all('[data-source]').forEach(b=>b.onclick=()=>{src=+b.dataset.source;buildMap()})
 $('resetMap').onclick=()=>confirmAction('重置此组映射','恢复当前输入设备在左右两侧的默认按键，其他输入设备不变。',()=>{
  if(src===2){pc.codes=[...codes];pc.mouse.fill(0);persist('pc',pc);drawPad()}
- else{cfg.bind.fill(0,src?7:0,src?29:7);change(bind());syncOptions()}
+ else{cfg.bind.fill(0,src?7:0,src?32:7);change(bind());syncOptions()}
  buildMap()
 })
 function refreshProfiles(){
@@ -760,6 +862,7 @@ $('create').onsubmit=e=>{
 }
 function applyProfile(i){
  if(!online||!profiles[i])return
+ if(extended&&boardInputs<32&&profiles[i].cfg.bind.some((v,j)=>v>=24||(j>=29&&v)))return toast('此方案含截图或背键直连映射，需要 v1.5 固件')
  if(extended&&boardInputs===27&&profiles[i].cfg.bind.some((v,j)=>v>=22||(j>=27&&v)))return toast('此方案含左侧 SL / SR 直连映射，需要 v1.1 固件')
  stopPC();({pc,cfg}=structuredClone(profiles[i]));persist('pc',pc)
  change(['GAIN '+cfg.gain,tune(),...(extended?[bind()]:[]),'MODE '+cfg.mode].join('\n'))
@@ -959,6 +1062,7 @@ cardList()
 setInterval(()=>{if(online&&page==='ami'&&!cardBusy&&!document.hidden)send('AMI')},800)
 
 function parse(l){
+ if(l.startsWith('SHELL')){shellParse(l);return}
  if(l.startsWith('AMI ')){cardParse(l);return}
  if(!l)return
  if(l.startsWith('AUTO_A_OK ')){
@@ -992,10 +1096,10 @@ function parse(l){
   if(page==='scope')plots(a)
   return
  }
- if(/^BIND [a-f\d]{54}(?:[a-f\d]{4})?$/i.test(l)){
+ if(/^BIND [a-f\d]{54}(?:[a-f\d]{4}|[a-f\d]{10})?$/i.test(l)){
   const prev=extended&&boardInputs===(l.length-5)/2;extended=true;boardInputs=(l.length-5)/2
   if(performance.now()>holdUntil&&bind()!==l){
-   cfg.bind=l.slice(5).padEnd(58,'0').match(/../g).map(v=>parseInt(v,16))
+   cfg.bind=l.slice(5).padEnd(64,'0').match(/../g).map(v=>parseInt(v,16))
    syncOptions();if(page==='keys')buildMap()
   }else if(!prev&&page==='keys')buildMap()
   return
@@ -1032,7 +1136,7 @@ function parse(l){
   ready[k]=a.enabled!=='0'&&a.conn!=='0'&&a.stream==='1'&&a.enc==='1'&&a.sub==='1'
   if(was&&!ready[k]){lastChord='';stopPC();paint([0,0,0,0,0,0])}
   lastStatus=performance.now()
-  if(!online){online=true;initial=!!lastMotion.mode&&!!dev.M;notice('');options()}
+  if(!online){online=true;initial=!!lastMotion.mode&&!!dev.M;notice('');options();drawPad();if(page==='keys')buildMap()}
   if(!initial&&lastMotion.mode&&dev.M)initial=true
   if(online&&sides.L&&sides.R){
    if(!nativeGrip&&k==='L')readGrip(sides.L.enabled==='0'?'RIGHT':sides.R.enabled==='0'?'LEFT':'BOTH','')
@@ -1087,7 +1191,8 @@ async function closePort(reason='已断开串口。蓝牙直连仍可独立工�
  port=writer=reader=reading=null;online=initial=opening=closing=extended=dirty=paused=scanning=saving=false
  clearTimeout(saveTimer);clearTimeout(scanTimer);txt('pin','');txt('hint','已配对设备会自动重连。')
  cfg=fresh();ready={L:false,R:false};dev={};sides={};lastMotion={};board=fw='';boardInputs=27;holdUntil=0;trail=[]
- resetGrip()
+ clearTimeout(shellTimer);shellPending=shellSaved='';shellEdit(shellDefault)
+ resetGrip();drawPad()
  if(page==='ami')cardPaint()
  if($('dialog').open)$('dialog').close()
  selection();statusUI();options();paint([0,0,0,0,0,0]);notice(reason)
@@ -1179,7 +1284,7 @@ function shortcut(e){
   if(k==='Escape')return buildMap()
   if([...gameDirections,'F6','F7','F8','F9','Tab','MetaLeft','MetaRight'].includes(k)||!k)return toast('该键已保留，请换一个')
   let j=pc.codes.indexOf(k)
-  if(j!==-1&&!activeKey(j))return toast('该键已分配给另一侧，请在双手柄模式调整')
+  if(j!==-1&&grip!=='BOTH'&&!activeKey(j))return toast('该键已分配给另一侧，请在双手柄模式调整')
   if(j!==-1&&j!==armed)pc.codes[j]=pc.codes[armed]
   pc.codes[armed]=k;persist('pc',pc);buildMap();drawPad();return
  }
@@ -1211,6 +1316,7 @@ function shortcut(e){
   return
  }
  if(!activeKey(index))return
+ if(index>=23&&!backKeys()){if(!e.repeat)toast('请先在「外观与握把」开启充电握把');return}
  if(!ready[isLeft(index)?'L':'R']){if(!e.repeat)toast('该侧手柄尚未就绪');return}
  e.preventDefault()
  if(e.repeat||down.has(k))return
@@ -1240,7 +1346,7 @@ function sendFrame(){
  const now=performance.now()
  for(const [key,expiry] of quickKeys)if(now>=expiry)quickKeys.delete(key)
  let left=0,right=0
- function press(i){if(!activeKey(i))return;if(isLeft(i))left|=masks[i];else right|=masks[i]}
+ function press(i){if(!activeKey(i)||(i>=23&&!backKeys()))return;if(isLeft(i))left|=masks[i];else right|=masks[i]}
  for(let i of held.values())press(i)
  for(let [i,end] of pulses)if(performance.now()<end)press(i);else pulses.delete(i)
  pc.codes.forEach((k,i)=>{if(keyDown(k))press(i)})
@@ -1312,6 +1418,7 @@ function plots(a=[0,0,0,0,0,0,0,0]){
  }
 }
 function quickBind(i){
+ if(i>=22&&boardInputs<32)return toast('截图或背键改键需要 v1.5 固件')
  if(destId(i)>=22&&boardInputs===27){toast('左侧 SL / SR 的直连改键需要 v1.1 固件');return}
  const area=document.createElement('div');area.className='stack'
  const text=document.createElement('p'),choice=document.createElement('select')

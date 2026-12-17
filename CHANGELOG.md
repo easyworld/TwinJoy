@@ -2,6 +2,12 @@
 
 [项目首页](README.md) · [所有版本](https://github.com/easyworld/TwinJoy/releases)
 
+## [v1.5](https://github.com/easyworld/TwinJoy/releases/tag/v1.5) · 2026-12-18
+
+- 左手柄新增截图键，默认快捷键为 `P`。双手柄可开启模拟充电握把，使用 GL 和 GR 背键，默认对应 `N` 和 `M`。
+- 新增[外观与握把](docs/GUIDE.md#外观与握把)页面，支持独立调整左右手柄的外壳、按键、滑轨和摇杆配色。保存后自动回连，设置随开发板保留。
+- 新增 [`SHELL` 指令](SERIAL.md#外观与握把)。直连映射扩展到 32 项，仍接受 27、29 项写入。保留已有的电脑键位，自定义键位冲突时为新按键选择空闲键。
+
 ## [v1.4](https://github.com/easyworld/TwinJoy/releases/tag/v1.4) · 2026-12-17
 
 - 通过右手柄模拟 [amiibo](docs/GUIDE.md#amiibo)，支持刷一次、持续贴卡和移开。可保存一张开机卡片或导出当前副本。

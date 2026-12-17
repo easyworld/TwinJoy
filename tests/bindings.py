@@ -21,7 +21,12 @@ int main(void){
     assert(usages[20]==25 && usages[21]==5);
     check(27,0x8000,0);check(28,0x4000,0);
     check(23,0,0x8000);check(24,0,0x4000);
+    assert(INPUTS==32 && usages[22]==19 && usages[23]==17 && usages[24]==16);
+    check(29,0x100,0);check(30,0x400,0);check(31,0,0x400);
     for(int i=0;i<INPUTS;i++){
+        binds[i]=24;check(i,0x100,0);
+        binds[i]=25;check(i,0x400,0);
+        binds[i]=26;check(i,0,0x400);
         binds[i]=22;check(i,0x8000,0);
         binds[i]=23;check(i,0x4000,0);
         binds[i]=21;check(i,0,0);
@@ -31,7 +36,7 @@ int main(void){
     }
     check(0,0,32);check(1,0,16);mode=1;swap_mouse=true;
     check(0,0,16);check(1,0,32);
-    puts("PASS 29 sources, both rail pairs, keyboard defaults and mouse swap");
+    puts("PASS 32 sources, capture, GL/GR, both rail pairs, keyboard defaults and mouse swap");
 }
 '''
 with tempfile.TemporaryDirectory() as d:

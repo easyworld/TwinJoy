@@ -75,12 +75,13 @@ static void report_status(void){
 }
 static int bound(int v){return v>1350?1350:v< -1350?-1350:v;}
 // Preserve v1.0 wire IDs. 0 = default, 21 = disabled, 22/23 = left SL/SR.
-enum { LEGACY_INPUTS=27, KEY_INPUTS=22, INPUTS=7+KEY_INPUTS, LEFT_SL=22, LEFT_SR=23 };
+enum { LEGACY_INPUTS=27, RAIL_INPUTS=29, KEY_INPUTS=25, INPUTS=7+KEY_INPUTS,
+       LEFT_SL=22, LEFT_SR=23, CAPTURE=24, BACK_L=25, BACK_R=26 };
 static uint8_t binds[INPUTS];
 static uint16_t observed[2];
 static int64_t viewed;
-static const uint16_t masks[LEFT_SR]={8,1,4,2,16,32,64,128,2,1,8,4,16,32,64,128,32768,16384,256,4096,0,0x8000,0x4000};
-static const uint8_t usages[KEY_INPUTS]={82,81,80,79,21,0,42,10,13,14,24,12,20,8,40,9,29,27,11,6,25,5}; // V, B
+static const uint16_t masks[BACK_R]={8,1,4,2,16,32,64,128,2,1,8,4,16,32,64,128,32768,16384,256,4096,0,0x8000,0x4000,0x100,0x400,0x400};
+static const uint8_t usages[KEY_INPUTS]={82,81,80,79,21,0,42,10,13,14,24,12,20,8,40,9,29,27,11,6,25,5,19,17,16}; // V, B, P, N, M
 static void mapped(int src,bool left,uint16_t *buttons){
     int dest=binds[src];
     if(!dest){
@@ -90,7 +91,8 @@ static void mapped(int src,bool left,uint16_t *buttons){
             if(src<2 && mode==MODE_MOUSE && swap_mouse)dest=13+src;
         }else dest=src-6+(src>=LEGACY_INPUTS);
     }
-    if(dest>=1 && dest<=LEFT_SR && left==(dest<=8 || dest>=LEFT_SL))*buttons|=masks[dest-1];
+    if(dest>=1 && dest<=BACK_R && left==(dest<=8 || (dest>=LEFT_SL && dest<=BACK_L)))
+        *buttons|=masks[dest-1];
 }
 static void hid_mix(bool left,uint16_t *buttons,int *x,int *y,int64_t now){
     if(muted)return;
@@ -135,6 +137,8 @@ static bool twin_line(const char *line){
             }
             hid_mix(i==1,key+i,x+i,y+i,now);
             if(now-viewed<180000)key[i]|=observed[i];
+            if(!shell_attached(&shell,grip.selected==GRIP_BOTH,pad[i].setup_query,pad[i].shell_wait))
+                key[i]&=~0x0400u;
             key[i]|=grip_buttons(&grip,i,now);
             if(!pad[i].enabled){key[i]=0;x[i]=y[i]=0;}
             observed[i]=0;
@@ -150,14 +154,14 @@ static bool twin_line(const char *line){
     else if(!strncmp(line,"BIND ",5)){
         uint8_t tmp[INPUTS];
         size_t len=strlen(line+5);
-        if((len!=2*INPUTS && len!=2*LEGACY_INPUTS) ||
+        if((len!=2*INPUTS && len!=2*RAIL_INPUTS && len!=2*LEGACY_INPUTS) ||
            strspn(line+5,"0123456789abcdefABCDEF")!=len){
             puts("BIND_ERR length");return true;
         }
-        memcpy(tmp,binds,sizeof tmp); // Short writes leave both new inputs intact.
+        memcpy(tmp,binds,sizeof tmp); // Preserve inputs absent from older clients.
         for(size_t i=0;i<len/2;i++){
             unsigned b;
-            if(sscanf(line+5+2*i,"%2x",&b)!=1||b>LEFT_SR){puts("BIND_ERR range");return true;}
+            if(sscanf(line+5+2*i,"%2x",&b)!=1||b>BACK_R){puts("BIND_ERR range");return true;}
             tmp[i]=b;
         }
         memcpy(binds,tmp,sizeof binds);bind_status();

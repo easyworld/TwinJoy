@@ -259,7 +259,7 @@ with sync_playwright() as w:
  t.locator('#mapping button').nth(21).click();t.keyboard.press('m')
  t.click('#nav [data-go=home]')
  t.keyboard.press('m');cmd('D 4000 0 0 0 0 0')
- assert do("(()=>{let p={codes:[...codes.slice(0,20)]};p.codes[0]='KeyV';upgradePC(p);return p.codes[0]==='KeyV' && new Set(p.codes).size===22})()")
+ assert do("(()=>{let p={codes:[...codes.slice(0,20)]};p.codes[0]='KeyV';p.codes[3]='KeyP';upgradePC(p);return p.codes[0]==='KeyV' && p.codes[3]==='KeyP' && new Set(p.codes).size===25})()")
  print('PASS v1.1 left/right buttons, independent masks, direct bindings, override, keyboard migration')
 
  assert not errors
@@ -388,4 +388,45 @@ with sync_playwright() as w:
  t.click('#open')
  assert t.is_disabled('#amiTap') and not errors
  print('PASS amiibo import, filtering, rejection, F10, offline and layout')
+ t.click('#nav [data-go=appearance]')
+ assert t.is_disabled('#shellSave')
+ t.click('#open')
+ v15=sample.replace('v1.0','v1.5').replace('BIND ','BIND '+'0'*10)
+ default='SHELL charging=0 left=323232aaaaaa9be1e6323232 right=323232aaaaaaff8c5f323232'
+ t.evaluate('l=>inject(l)',v15+'\n'+default)
+ t.wait_for_function('shellSaved===shellDefault && boardInputs===32')
+ t.click('#charging')
+ body=t.locator('.palette input[type=text]').first
+ body.fill('#123')
+ assert t.is_disabled('#shellSave')
+ body.fill('abCD12')
+ t.evaluate('l=>inject(l)',default)
+ for width in (320,390,768,820,1040,1366):
+  t.set_viewport_size({'width':width,'height':800})
+  assert do('document.documentElement.scrollWidth<=innerWidth'),width
+ assert body.input_value()=='abCD12'
+ t.click('#shellSave')
+ cmd('SHELL 1 abcd12aaaaaa9be1e6323232 323232aaaaaaff8c5f323232')
+ do("inject('SHELL_ERR INVALID')")
+ t.wait_for_function('!shellPending')
+ assert t.is_enabled('#shellSave')
+ t.click('#shellSave')
+ t.evaluate('l=>inject(l)',default.replace('charging=0','charging=1').replace('323232','abcd12',1))
+ t.wait_for_function('!shellPending')
+ t.click('#nav [data-go=home]')
+ do('pc.codes=[...codes];drawPad()')
+ for i,k,l,r in [(22,'p','100','0'),(23,'n','400','0'),(24,'m','0','400')]:
+  for key in (True,False):
+   reset()
+   if key:t.keyboard.press(k)
+   else:t.click('[data-key="'+str(i)+'"]')
+   cmd(f'D {l} 0 0 {r} 0 0')
+ do("displayGrip('LEFT')")
+ assert t.locator('[data-key="22"]').count()==1 and not t.locator('[data-key="23"],[data-key="24"]').count()
+ do("displayGrip('BOTH')")
+ t.evaluate('l=>inject(l)',default)
+ t.wait_for_function('!backKeys()')
+ assert not t.locator('[data-key="23"],[data-key="24"]').count()
+ assert not errors
+ print('PASS v1.5 appearance, input validation, save/retry, capture, GL/GR and single mode')
  b.close()

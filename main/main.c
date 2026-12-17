@@ -40,6 +40,8 @@ static bool report_room(void){
 }
 
 #include "XData_left.h"
+#include "shell.h"
+static shell_t shell;
 static const uint8_t left_cfg3[]={0x35,0xdc,0xdf,0xec,0xfc,0x92,0xee,0x19};
 typedef struct {
     bool left,enabled,setup_query;
@@ -50,7 +52,7 @@ typedef struct {
     bool bonded,encrypted,pending,subscribed,have_key,streaming;
     uint8_t candidate[16],retry[128];
     int retry_len;
-    unsigned skipped,seq,reports,dropped,interval;
+    unsigned skipped,seq,reports,dropped,interval,shell_wait;
     int64_t next_us,release_us,connected_at,grip_after;
     uint16_t keys;
     int dx,dy;
@@ -235,6 +237,8 @@ static void command(side_t *j,const uint8_t *d,int size){
                 } \
             } } while(0)
             if(j->left) GET_REGION(L_SPI_REGIONS); else GET_REGION(SPI_REGIONS);
+            shell_patch(&shell,j->left,a,v,len);
+            if(a==0x013000)printf("%s COLORS requested\n",j->name);
         }
         break;
     case 0x1501:
@@ -274,6 +278,7 @@ static void command(side_t *j,const uint8_t *d,int size){
         // Delay only the newly initialized link, never a later manual retry.
         if(j->streaming && !j->setup_query){
             j->setup_query=true;
+            j->shell_wait=SHELL_DELAY;
             // A late left setup was often followed by a missed first L+R.
             // Give just that path another second before pressing the chord.
             bool late_left=grip.from_single && grip.deadline && j->left && pad[0].setup_query;
@@ -405,6 +410,30 @@ static int gap(struct ble_gap_event *e,void *arg){
 
 #include "hid_host.h"
 #include "motion_control.h"
+static void shell_status(void){
+    char rgb[2][25];
+    for(int i=0;i<2;i++)
+        for(int k=0;k<SHELL_PALETTE;k++)
+            snprintf(rgb[i]+k*2,3,"%02x",shell.palette[i][k]);
+    printf("SHELL charging=%u left=%s right=%s\n",shell.charging,rgb[0],rgb[1]);
+}
+static void shell_set(const char *arg){
+    shell_t next;
+    if(!shell_parse(&next,arg)){puts("SHELL_ERR INVALID");return;}
+    if(memcmp(&shell,&next,sizeof next)){
+        esp_err_t rc=nvs_set_blob(nv,"shell15",&next,sizeof next);
+        if(!rc)rc=nvs_commit(nv);
+        if(rc){printf("SHELL_ERR %s\n",esp_err_to_name(rc));return;}
+        shell=next;
+        // The console caches the SPI palette and grip state at connection time.
+        if(ONLINE(&pad[0]) || ONLINE(&pad[1])){
+            cancel_grip();
+            restart_pair(esp_timer_get_time());
+        }
+    }
+    puts("SHELL_OK");
+    shell_status();
+}
 static void status(void){
     grip_status();
     bind_status();
@@ -416,6 +445,7 @@ static void status(void){
             i?'L':'R',adv==i && ble_gap_adv_active(),j->bonded,ONLINE(j),j->conn,
             j->encrypted,j->streaming,j->interval*1250,j->reports,j->dropped,j->subscribed,j->skipped,j->enabled,same_peer);
     }
+    shell_status();
 }
 static void input(side_t *j,unsigned buttons,int x,int y,int ms){
     if(!j->streaming || !j->encrypted || !j->subscribed)return;
@@ -456,6 +486,8 @@ static void select_grip(uint8_t target,bool persist){
     grip_status();
 }
 static void serial_line(const char *line){
+    if(!strcmp(line,"SHELL")){shell_status();return;}
+    if(!strncmp(line,"SHELL ",6)){shell_set(line+6);return;}
     if(!strncmp(line,"AMI",3) && (!line[3] || line[3]==' ')){ami_line(line+3);return;}
     if(!strncmp(line,"AUTO_A ",7)){
         if(strcmp(line+7,"0") && strcmp(line+7,"1")){puts("AUTO_A_ERR INVALID");return;}
@@ -527,11 +559,13 @@ static void service_side(side_t *j,int64_t now){
         }else memcpy(r,REAL_REPORTS[mode==MODE_STICK?12+j->seq%(REPORT_COUNT-12):25+j->seq%13],sizeof r);
         int x=j->dx,y=j->dy;uint16_t mask=j->keys;
         hid_mix(j->left,&mask,&x,&y,now);
+        bool attached=shell_attached(&shell,grip.selected==GRIP_BOTH,j->setup_query,j->shell_wait);
+        if(!attached)mask&=~0x0400u;
         if(mask && j->enabled)cancel_grip();
         mask|=grip_buttons(&grip,j->left,now);
         if(!j->enabled){mask=0;x=y=0;}
         if(now-viewed<180000)observed[j->left]|=mask;
-        r[0]=j->seq++;r[1]=0x20;r[2]=mask;r[3]=mask>>8;r[4]=7;
+        r[0]=j->seq++;r[1]=0x20;r[2]=mask;r[3]=mask>>8;r[4]=attached?1:7;
         uint32_t stick=((j->left?2081:2124)+x)|(((j->left?2088:1960)+y)<<12);
         r[5]=stick;r[6]=stick>>8;r[7]=stick>>16;
         if(j->left||mode==MODE_STICK){
@@ -541,6 +575,7 @@ static void service_side(side_t *j,int64_t now){
         int rc=send_packet(j,hid,r,sizeof r);
         if(rc){if(!j->dropped++) printf("REPORT rc=%d\n",rc);}else{
             j->reports++;
+            if(j->setup_query && j->shell_wait)j->shell_wait--;
             if(grip_active(&grip))grip_submitted(&grip,j->left,mask,now);
         }
         unsigned period=j->interval*1250;
@@ -613,6 +648,13 @@ void app_main(void){
     usb_serial_jtag_vfs_use_driver();
     ESP_ERROR_CHECK(nvs_flash_init());
     ESP_ERROR_CHECK(nvs_open("xd2joy",NVS_READWRITE,&nv));
+    size_t shell_size=sizeof shell;
+    if(nvs_get_blob(nv,"shell15",&shell,&shell_size)!=ESP_OK ||
+       shell_size!=sizeof shell || shell.charging>1){
+        shell.charging=0;
+        memcpy(shell.palette[0],L_SPI_013000+SHELL_COLOR_OFFSET,SHELL_PALETTE);
+        memcpy(shell.palette[1],SPI_013000+SHELL_COLOR_OFFSET,SHELL_PALETTE);
+    }
     uint8_t stored;
     if(nvs_get_u8(nv,"auto_a",&stored)==ESP_OK)auto_a=stored==1;
     if(nvs_get_u8(nv,"grip",&stored)==ESP_OK && stored>=1 && stored<=GRIP_BOTH)
