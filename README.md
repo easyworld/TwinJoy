@@ -2,7 +2,7 @@
 
 **用一块 ESP32 模拟 Joy-Con 2，让键盘和鼠标控制 Nintendo Switch 2。**
 
-[下载固件](#固件下载) · [快速开始](#快速开始) · [使用指南](docs/GUIDE.md) · [v1.3 正式版](https://github.com/easyworld/TwinJoy/releases/tag/v1.3)
+[下载固件](#固件下载) · [快速开始](#快速开始) · [使用指南](docs/GUIDE.md) · [v1.4 正式版](https://github.com/easyworld/TwinJoy/releases/tag/v1.4)
 
 把低功耗蓝牙（BLE）键鼠直接配对到开发板，配置完成后就能脱离电脑使用。也可以用浏览器转发电脑上的键鼠输入。两种方式可以混用，比如用笔记本键盘控制移动，用直连开发板的鼠标控制视角。
 
@@ -10,6 +10,7 @@
 
 - **三种握法**　默认左右手柄合用，也可单独横握左手柄或右手柄。开发板记住选择，连接就绪后自动组合并确认。
 - **三种鼠标模式**　用鼠标控制右摇杆，在 HOME 菜单和支持鼠标的游戏中移动原生光标，或在体感游戏中模拟右手柄的陀螺仪。
+- **amiibo 模拟**　导入自己的备份，通过右手柄刷卡。可以搜索、切换卡片，将常用的一张保存到板上，无需外接 NFC 读卡器。
 - **交互式手柄**　在网页上点击按键、拖动摇杆，查看实时输入。两侧的 SL 和 SR 都能独立改键。
 - **按游戏保存配置**　在浏览器里保存多套键位和灵敏度方案。将常用的直连配置写入开发板，通电后自动生效。
 
@@ -17,15 +18,15 @@
 
 TwinJoy 稳定支持 **ESP32-C3、ESP32-S3 和 ESP32-C6**，三款芯片都已通过 Switch 2 实机验证。
 
-从下表下载对应型号的固件，再下载三款芯片共用的[网页控制台（controller.html）](https://github.com/easyworld/TwinJoy/releases/download/v1.3/controller.html)。无需编译或部署服务器。
+从下表下载对应型号的固件，再下载三款芯片共用的[网页控制台（controller.html）](https://github.com/easyworld/TwinJoy/releases/download/v1.4/controller.html)。无需编译或部署服务器。
 
 | 开发板芯片 | 连接电脑的接口 | 固件下载 |
 | --- | --- | --- |
-| ESP32-C3 | 原生 USB Serial/JTAG | [twinjoy-esp32c3-full.bin](https://github.com/easyworld/TwinJoy/releases/download/v1.3/twinjoy-esp32c3-full.bin) |
-| ESP32-S3 | 原生 USB Serial/JTAG | [twinjoy-esp32s3-full.bin](https://github.com/easyworld/TwinJoy/releases/download/v1.3/twinjoy-esp32s3-full.bin) |
-| ESP32-C6 | CH343 转 UART0 或原生 USB Serial/JTAG | [twinjoy-esp32c6-full.bin](https://github.com/easyworld/TwinJoy/releases/download/v1.3/twinjoy-esp32c6-full.bin) |
+| ESP32-C3 | 原生 USB Serial/JTAG | [twinjoy-esp32c3-full.bin](https://github.com/easyworld/TwinJoy/releases/download/v1.4/twinjoy-esp32c3-full.bin) |
+| ESP32-S3 | 原生 USB Serial/JTAG | [twinjoy-esp32s3-full.bin](https://github.com/easyworld/TwinJoy/releases/download/v1.4/twinjoy-esp32s3-full.bin) |
+| ESP32-C6 | CH343 转 UART0 或原生 USB Serial/JTAG | [twinjoy-esp32c6-full.bin](https://github.com/easyworld/TwinJoy/releases/download/v1.4/twinjoy-esp32c6-full.bin) |
 
-[固件 SHA-256 校验值](firmware/SHA256SUMS.txt) · [打包下载源码、固件和控制台](https://github.com/easyworld/TwinJoy/releases/download/v1.3/TwinJoy-v1.3.zip)
+[固件 SHA-256 校验值](firmware/SHA256SUMS.txt) · [打包下载源码、固件和控制台](https://github.com/easyworld/TwinJoy/releases/download/v1.4/TwinJoy-v1.4.zip)
 
 ## 快速开始
 
@@ -45,6 +46,8 @@ TwinJoy 稳定支持 **ESP32-C3、ESP32-S3 和 ESP32-C6**，三款芯片都已�
 **直连蓝牙鼠标**　选择包含右手柄的模式。让鼠标进入 BLE 配对模式，在 **蓝牙设备 → 扫描附近键鼠** 中选中它，点击 **连接鼠标**。按 `F7` 切换到原生鼠标模式，在 Switch 2 的 HOME 菜单快速移动鼠标即可唤醒光标。
 
 **体感瞄准**　按 `F8` 切换到陀螺仪模式，用鼠标微调瞄准方向。试试在《塞尔达传说 王国之泪》中[用鼠标控制望远镜](docs/GUIDE.md#用鼠标控制望远镜)。
+
+**使用 amiibo**　在控制台的 **amiibo** 页面导入自己的 `.bin` 文件或解压后的文件夹。选择 **载入**，等游戏提示扫描时点击 **刷一次**。详见[卡片管理与保存](docs/GUIDE.md#amiibo)。项目不提供卡片数据或密钥。
 
 ## 文档与贡献
 

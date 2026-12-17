@@ -348,4 +348,44 @@ with sync_playwright() as w:
  t.click('#open')
  assert not errors
  print('PASS grip preselection, restore, no replay, single-side mapping, horizontal drag and retry')
+ # Synthetic files only. Never use real tag data in this test.
+ t.click('#nav [data-go=ami]')
+ assert t.is_disabled('#amiTap')
+ fixture=bytearray(540)
+ fixture[3]=0x88
+ fixture[12:17]=bytes.fromhex('f110ffeea5')
+ def card_file(name,data):
+  return {'name':name+'.bin','mimeType':'application/octet-stream','buffer':bytes(data)}
+ t.locator('#amiFiles').set_input_files([
+  card_file('test-a',fixture),card_file('duplicate',fixture[:532]),
+  card_file('invalid',bytes(540)),card_file('short',fixture[:531]),
+  card_file('test-b',fixture[:90]+bytes([3])+bytes(481))])
+ t.wait_for_function('cards.size===2')
+ assert t.locator('#amiList button').count()==2
+ t.fill('#amiSearch','test-a')
+ assert t.locator('#amiList button').count()==1
+ t.click('#open');state('BOTH')
+ assert t.is_disabled('#amiList button')
+ do("inject('AMI id=- hash=00000000 saved=0 dirty=0 poll=0 state=0 tap=0 held=0 reads=0 writes=0')")
+ t.click('#amiList button')
+ t.wait_for_function("out.some(c=>c.startsWith('AMI BEGIN '))")
+ do("inject('AMI NEXT 0')")
+ t.wait_for_function("out.some(c=>c.startsWith('AMI DATA 0 ')&&c.length<96)")
+ do("inject('AMI NEXT 17')")
+ t.wait_for_function('!cardBusy')
+ assert not do("out.includes('AMI USE')")
+ do("inject('AMI id=0000000000000000 hash=00000001 saved=0 dirty=0 poll=1 state=0 tap=0 held=0 reads=0 writes=0')")
+ t.click('#amiName');t.keyboard.press('F10')
+ t.wait_for_function("out.includes('AMI TAP')")
+ do("inject('AMI OK')")
+ t.wait_for_timeout(100)
+ do("inject('AMI id=0000000000000000 hash=00000001 saved=0 dirty=0 poll=1 state=0 tap=1 held=0 reads=0 writes=0')")
+ t.wait_for_function('!cardBusy')
+ assert t.is_enabled('#amiLift')
+ for width in (320,390,768,820,1040,1366):
+  t.set_viewport_size({'width':width,'height':800})
+  assert do('document.documentElement.scrollWidth<=innerWidth'),width
+ t.click('#open')
+ assert t.is_disabled('#amiTap') and not errors
+ print('PASS amiibo import, filtering, rejection, F10, offline and layout')
  b.close()

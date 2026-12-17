@@ -2,6 +2,12 @@
 
 [项目首页](README.md) · [所有版本](https://github.com/easyworld/TwinJoy/releases)
 
+## [v1.4](https://github.com/easyworld/TwinJoy/releases/tag/v1.4) · 2026-12-17
+
+- 通过右手柄模拟 [amiibo](docs/GUIDE.md#amiibo)，支持刷一次、持续贴卡和移开。可保存一张开机卡片或导出当前副本。
+- 控制台新增本地卡库，支持批量导入、文件夹同名封面、搜索、去重和 `F10` 刷卡。
+- 新增 [`AMI` 串口指令](SERIAL.md#amiibo)。分块上传完成并通过校验后才替换当前卡片。游戏写回只更新内存，需要手动保存或导出。
+
 ## [v1.3](https://github.com/easyworld/TwinJoy/releases/tag/v1.3) · 2026-12-17
 
 - 在手柄总览选择仅左、左右或仅右。开发板保存握法，控制台按当前模式显示手柄、摇杆和可用按键。

@@ -68,6 +68,7 @@ void ble_store_config_init(void);
 static struct ble_npl_callout tick;
 static uint16_t hid,rsp,cmd,cfg2;
 static nvs_handle_t nv;
+#include "amiibo_control.h"
 static int gap(struct ble_gap_event *e,void *arg);
 static int adv=-1,prefer=0;
 static int64_t rotate_at,restart_at,grip_resume_at;
@@ -217,7 +218,11 @@ static void command(side_t *j,const uint8_t *d,int size){
     uint8_t c=d[17],s=d[20],b[128]={c,1,1,s,0x10,0x78},*v=b+8;
     unsigned len=1;
     #define RESPONSE(data) do {len=sizeof(data);memcpy(v,data,len);} while(0)
-    switch((c<<8)|s){
+    int nfc=-1;
+    if(!j->left && j->encrypted && c==1)
+        nfc=ami_command(&ami,s,p,n,v,esp_timer_get_time()/1000);
+    if(nfc>=0)len=nfc;
+    else switch((c<<8)|s){
     case 0x0204:
         if(n>=7){
             uint32_t a=p[4]|(p[5]<<8)|(p[6]<<16);
@@ -303,7 +308,7 @@ static int access_cb(uint16_t ch,uint16_t ah,struct ble_gatt_access_ctxt *ctx,vo
         if(arg==(void*)3) rc=os_mbuf_append(ctx->om,j->left?left_cfg3:cfg3_value,sizeof cfg3_value);
         if(rc) return BLE_ATT_ERR_INSUFFICIENT_RES;
     }else if(ctx->op==BLE_GATT_ACCESS_OP_WRITE_CHR && ah==cmd && ch==j->conn){
-        uint8_t buf[256];uint16_t len;
+        static uint8_t buf[512];uint16_t len;
         if(ble_hs_mbuf_to_flat(ctx->om,buf,sizeof buf,&len)) return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
         command(j,buf,len);
     }
@@ -360,7 +365,7 @@ static int gap(struct ble_gap_event *e,void *arg){
         j->grip_after=0;j->setup_query=false;
         if(!ONLINE(&pad[0]) && !ONLINE(&pad[1]))setup_used=false;
         if(grip.attempt)cancel_grip();
-        if(!j->left)motion_reset();
+        if(!j->left){motion_reset();ami_reset(&ami);}
         j->streaming=j->have_key=j->encrypted=j->pending=j->subscribed=false;j->retry_len=0;j->skipped=0;
         memset(j->candidate,0,sizeof j->candidate);
         j->keys=j->dx=j->dy=0;
@@ -451,6 +456,7 @@ static void select_grip(uint8_t target,bool persist){
     grip_status();
 }
 static void serial_line(const char *line){
+    if(!strncmp(line,"AMI",3) && (!line[3] || line[3]==' ')){ami_line(line+3);return;}
     if(!strncmp(line,"AUTO_A ",7)){
         if(strcmp(line+7,"0") && strcmp(line+7,"1")){puts("AUTO_A_ERR INVALID");return;}
         bool on=line[7]=='1';
@@ -531,6 +537,7 @@ static void service_side(side_t *j,int64_t now){
         if(j->left||mode==MODE_STICK){
             memset(r+9,0,4);r[13]=0xff;if(!j->left)r[14]=0;
         }else motion_report(r,now);
+        if(!j->left)r[14]=ami_tick(&ami,now/1000);
         int rc=send_packet(j,hid,r,sizeof r);
         if(rc){if(!j->dropped++) printf("REPORT rc=%d\n",rc);}else{
             j->reports++;
@@ -583,6 +590,7 @@ static void sync_cb(void){
     pad[1].local[0]^=0x40;
 
     motion_load();
+    ami_load();
     hid_init();
     // Give the first USB setup a head start on a fresh board.
     restart_at=(!pad[0].bonded && !pad[1].bonded)?esp_timer_get_time()+6000000:0;

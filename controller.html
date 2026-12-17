@@ -113,6 +113,24 @@ dialog{width:min(480px,95%);color:inherit;border:1px solid #414956;padding:24px;
  .titleLine{min-height:54px}
  #notice{max-height:54px}
 }
+#ami .dashboard{align-items:start}
+#amiLibrary,#amiPanel{gap:15px;grid-template-columns:minmax(0,1fr)}
+#amiList{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;max-height:clamp(260px,55vh,750px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#amiList .amiRow{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.amiRow.selected{background:#1b303b;border-color:#3d798e!important}
+.amiRow .grow,#amiCurrent div{min-width:0;overflow-wrap:anywhere}
+.amiRow img,.amiThumb{width:44px;height:50px;object-fit:cover;border-radius:6px;background:#232a32;flex:none}
+.amiThumb{display:grid;place-items:center;color:var(--blue)}
+.amiRow small,#amiId{display:block;font:12px/1.7 monospace;letter-spacing:.5px}
+#amiNote{flex:1;min-width:140px}
+#amiCount{font-weight:400}
+#amiCurrent{display:flex;align-items:center;gap:15px;border-radius:13px;padding:20px 14px;min-height:108px;background:linear-gradient(110deg,#213641,#19232c);border:1px solid #334857}
+#amiCurrent svg{flex:none;color:var(--blue)}
+#amiHint{min-height:3em;color:var(--mut);line-height:1.55}
+#amiPanel .lamp{font-size:13px}
+#amiList .amiBlank{padding:48px 18px;text-align:center;border:1px dashed #414954;border-radius:12px;color:var(--mut);line-height:1.9}
+@media(min-width:811px) and (max-width:1140px){aside nav{gap:2px}aside nav button{gap:6px;padding:8px 5px}}
+@media(max-width:810px){#amiPanel{order:-1}#amiList .amiRow{gap:7px;padding:8px}.amiRow img,.amiThumb{display:none}}
 </style></head><body>
 <aside>
 <div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><g transform="skewX(-10) translate(3 0)"><path fill="#68d9ff" fill-rule="evenodd" d="M16 3H11Q2 3 2 13V32H16ZM11.8 11a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/><path fill="#ff8062" fill-rule="evenodd" d="M20 33h5q9 0 9-10V4H20ZM30 25a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></g></svg>TwinJoy</div>
@@ -170,6 +188,32 @@ dialog{width:min(480px,95%);color:inherit;border:1px solid #414956;padding:24px;
 <p>用鼠标上的通道键切回开发板后，移动鼠标唤醒连接。如果手柄同时与 Switch 2 断开，请等顶部的手柄状态恢复为「在线」。</p>
 <div class="row"><select id="choice" aria-label="扫描结果" class="grow"><option value="">等待扫描</option></select><button id="linkM" disabled>连接鼠标</button><button id="linkK" disabled>连接键盘</button></div><div role="status" id="hint">已配对设备会自动重连。</div><div id="pin" role="alert"></div></article>
 </section>
+<section id="ami" hidden>
+ <div class="dashboard">
+  <article class="stack" id="amiLibrary">
+   <div class="split"><h2>本地卡库 <small id="amiCount">0</small></h2>
+    <div class="row tight"><button id="amiFilesBtn">导入 .bin</button><button id="amiFolderBtn">导入文件夹</button></div>
+   </div>
+   <input type="file" multiple hidden id="amiFiles" accept=".bin">
+   <input type="file" multiple hidden id="amiFolder" webkitdirectory>
+   <input id="amiSearch" type="search" placeholder="搜索文件名或角色 ID" aria-label="搜索卡库">
+   <div id="amiList"></div>
+   <div class="split"><small id="amiNote" role="status">文件只在当前页面中使用，刷新后需重新导入。</small><button class="plain" id="amiEmpty">清空列表</button></div>
+  </article>
+  <article class="stack" id="amiPanel">
+   <div class="split"><h2>板上卡片</h2><span class="lamp" id="amiState">未连接</span></div>
+   <div id="amiCurrent">
+    <svg viewBox="0 0 64 64" width="60" height="60" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><rect x="10" y="5" width="44" height="54" rx="8"/><path d="M20 21h7m-7-6h17M31 35q5 5 0 10m5-15q10 10 0 20m-10-11v2"/></svg>
+    <div><h3 id="amiName">尚未载入</h3><small id="amiId"></small></div>
+   </div>
+   <div class="row tight"><button id="amiTap" class="primary grow">刷一次 · F10</button><button id="amiHold">持续贴卡</button><button id="amiLift">移开</button></div>
+   <div id="amiHint" role="status"></div>
+   <div class="split"><small id="amiStats"></small><small id="amiMemory"></small></div>
+   <div class="row tight"><button id="amiSave" data-icon="save">保存卡片</button><button id="amiExport">导出副本</button><button id="amiClear" class="danger">清除板上卡片</button></div>
+   <p>保存后，开发板重启会载入这张卡。游戏写回只更新内存副本，切卡或断电前请保存或导出。</p>
+  </article>
+ </div>
+</section>
 <section id="profiles" class="stack" hidden><article class="stack"><h2>本地配置</h2><p>保存当前模式、灵敏度、按钮映射和电脑转发参数。切换配置会立即应用，点击“保存到板子”可设为开机配置。电脑键鼠设置只在本浏览器保存。</p><form class="row" id="create"><input class="grow" id="profileName" maxlength="32" required placeholder="输入游戏或方案名" aria-label="配置名"><button class="primary" data-need="usb">保存当前配置</button></form><div id="list"></div></article></section>
 <section id="system" class="stack" hidden>
 <article class="stack"><h2>手柄连接</h2><p>在「手柄总览」选择手柄模式。切换模式时请先在 Switch 2 打开「更改握法／顺序」。如果主机没有识别出握法，可点击「重新组合」。</p><pre id="stats">等待设备</pre></article>
@@ -195,9 +239,10 @@ plug:'M9 2v5m6-5v5M6 7h12v4a6 6 0 0 1-12 0zM12 17v5',
 stick:'M8 6a4 4 0 1 1 8 0 4 4 0 1 1-8 0M12 10v6M4 14h4m8 0h4l2 7H2l2-7',
 pointer:'M5 10a7 7 0 0 1 14 0v5a7 7 0 0 1-14 0zM12 6v4',
 gyro:'M12 3a9 9 0 1 1-9 9M12 3 9 1m3 2L9 6M5 4l14 16M4 16Q-1 12 12 10T20 15'}
+icons.ami='M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z M8 7h5 M11 12q2 2 0 4 M14 10q4 4 0 8'
 icons.scope=icons.pulse;icons.ble=icons.bt
 const icon=k=>`<svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[k]}"/></svg>`
-const pages={home:'手柄总览',keys:'按键映射',scope:'运动监测',ble:'蓝牙设备',profiles:'配置方案',system:'连接与诊断'}
+const pages={home:'手柄总览',keys:'按键映射',scope:'运动监测',ble:'蓝牙设备',ami:'amiibo',profiles:'配置方案',system:'连接与诊断'}
 const modes=['右摇杆','原生鼠标','陀螺仪']
 const names=['↑','↓','←','→','L','ZL','−','LS','A','B','X','Y','R','ZR','+','RS','SL','SR','HOME','C','SL','SR']
 const masks=[8,1,4,2,16,32,64,128,2,1,8,4,16,32,64,128,32768,16384,256,4096,32768,16384]
@@ -363,6 +408,8 @@ function go(dest){
  for(const k in pages)$(k).hidden=k!==page
  all('#nav button').forEach(b=>b.classList.toggle('sel',b.dataset.go===page))
  txt('heading',pages[page])
+ $('profilePick').parentElement.hidden=page==='ami'
+ if(page==='ami'){cardPaint();if(online)send('AMI')}
  if(page==='keys')buildMap()
  if(page==='scope')plots()
  resumeKeyboard();window.scrollTo(0,0)
@@ -749,7 +796,170 @@ $('scan').onclick=()=>{
 for(let id of ['mute','mute2'])$(id).onclick=()=>send(paused?'PLAY':'MUTE')
 $('clear').onclick=()=>txt('log','')
 function fields(l){return Object.fromEntries(l.split(' ').slice(1).map(s=>s.split('=')))}
+// The library and cover images stay in this tab. Only the selected card crosses USB.
+const cards=new Map()
+let cardState=null,cardWait=null,cardBusy=false,cardMessage='',cardListHash=''
+function cardHex(data){return Array.from(data,x=>x.toString(16).padStart(2,'0')).join('')}
+function cardHash(data){
+ let h=2166136261
+ for(const b of data)h=Math.imul(h^b,16777619)
+ return (h>>>0).toString(16).padStart(8,'0')
+}
+function cardBytes(bytes){
+ if(![532,540,572].includes(bytes.length))return null
+ const t=new Uint8Array(540);t.set(bytes.subarray(0,532))
+ if(t[3]!== (0x88^t[0]^t[1]^t[2]) || t[8]!== (t[4]^t[5]^t[6]^t[7]) || cardHex(t.slice(12,17))!=='f110ffeea5')return null
+ return t
+}
+async function importCards(input){
+ let files=Array.from(input.files),accepted=0,skipped=0
+ input.value=''
+ const path=f=>(f.webkitRelativePath||f.name).replace(/\.[^.]+$/,'').toLowerCase()
+ const art=new Map(files.filter(f=>/\.(jpg|jpeg|png|webp)$/i.test(f.name)&&f.size<3000000).map(f=>[path(f),f]))
+ for(const f of files){
+  if(!/\.bin$/i.test(f.name))continue
+  if(![532,540,572].includes(f.size)){skipped++;continue}
+  try{
+   const data=cardBytes(new Uint8Array(await f.arrayBuffer()))
+   if(!data){skipped++;continue}
+   const key=cardHash(data),img=art.get(path(f))
+   if(cards.has(key)){skipped++;continue}
+   cards.set(key,{name:f.name.slice(0,-4),data,id:cardHex(data.slice(84,92)).toUpperCase(),url:img?URL.createObjectURL(img):''})
+   accepted++
+  }catch{skipped++}
+ }
+ $('amiSearch').value=''
+ txt('amiNote','已导入 '+accepted+' 张，跳过 '+skipped+' 个重复或无效文件。刷新后列表清空。')
+ cardList();cardPaint()
+}
+function cardList(){
+ const q=$('amiSearch').value.trim().toLowerCase(),box=$('amiList')
+ box.replaceChildren()
+ txt('amiCount',cards.size)
+ $('amiEmpty').disabled=!cards.size
+ cardListHash=cardState?.hash||''
+ for(const [hash,item] of cards){
+  if(q&&!(item.name+' '+item.id).toLowerCase().includes(q))continue
+  const row=document.createElement('div'),same=hash===cardListHash
+  row.className='amiRow'+(same?' selected':'')
+  const pic=document.createElement(item.url?'img':'span')
+  if(item.url){pic.alt='';pic.loading='lazy';pic.src=item.url}
+  else{pic.className='amiThumb';pic.innerHTML=icon('ami')}
+  const name=document.createElement('div'),id=document.createElement('small')
+  name.className='grow';name.textContent=item.name;id.textContent=item.id;name.append(id)
+  const button=document.createElement('button')
+  button.textContent=same?'已载入':'载入'
+  button.disabled=same||!online||!cardState||cardBusy
+  button.dataset.hash=hash
+  button.onclick=()=>cardOverwrite(()=>cardAction('USE',item))
+  row.append(pic,name,button);box.append(row)
+ }
+ if(!box.childElementCount){
+  const empty=document.createElement('div');empty.className='amiBlank'
+  empty.textContent=cards.size?'没有匹配的卡片':'导入自己的 .bin 备份，或选择解压后的文件夹。支持 532、540 和 572 字节，文件夹内同名图片可作封面。'
+  box.append(empty)
+ }
+}
+function cardOverwrite(run){
+ if(cardState?.dirty==='1')confirmAction('替换板上卡片','游戏写回的数据尚未保存。继续将丢弃这些更改。',run)
+ else run()
+}
+function cardPaint(){
+ const a=online?cardState:null,active=a&&a.id!=='-',can=active&&ready.R&&grip!=='LEFT'
+ const current=active&&cards.get(a.hash)
+ const locked=cardBusy||!active
+ if(cardListHash!==(a?.hash||''))cardList()
+ for(const b of all('#amiList button'))b.disabled=!a||cardBusy||b.dataset.hash===a.hash
+ $('amiState').classList.toggle('live',!!can)
+ txt('amiState',!online?'串口未连接':!a?'等待固件响应':!ready.R?'右手柄未就绪':a.poll==='1'?'游戏正在扫描':'右手柄在线')
+ txt('amiName',current?current.name:active?'已载入卡片':'尚未载入')
+ txt('amiId',active?a.id:'从本地卡库选择一张卡')
+ txt('amiStats',a?'本次启动 · 读取 '+a.reads+' 次 · 写回 '+a.writes+' 次':'')
+ txt('amiMemory',active?(a.dirty==='1'?'写回待保存':a.saved==='1'?'已保存到板子':'仅本次使用'):'')
+ for(const key of ['amiSave','amiExport'])$(key).disabled=locked
+ $('amiClear').disabled=cardBusy||!a
+ $('amiTap').disabled=locked||!can
+ $('amiHold').disabled=locked||!can||a.held==='1'
+ $('amiLift').disabled=locked||!(a.held==='1'||a.tap==='1')
+ $('amiHold').classList.toggle('on',!!a&&a.held==='1')
+ txt('amiHint',cardMessage||(!online?'连接开发板后即可载入卡片。':!a?'需要支持 amiibo 的固件（v1.4 起）。':
+  !active?'载入只会更新内存。点击「保存卡片」才会替换开机卡片。':grip==='LEFT'?'请切换到含右手柄的握法。':
+  !can?'请等待右手柄回连。':a.held==='1'?'持续贴卡中，每次扫描都会出示此卡。点击「移开」停止。':
+  a.tap==='1'?'已准备刷一次，等待游戏读取。点击「移开」可取消。':'打开游戏中的 amiibo 扫描界面，再点「刷一次」或按 F10。'))
+}
+function cardParse(line){
+ if(line.startsWith('AMI id=')){
+  const prev=cardState
+  cardState=fields(line)
+  if(page==='ami'&&prev&&+cardState.reads>+prev.reads)toast('已发送卡片数据，请查看游戏画面')
+  if(page==='ami')cardPaint()
+ }
+ if(cardWait&&(line.startsWith('AMI ERR ')||line.startsWith(cardWait.prefix)))cardWait.done(line)
+}
+function cardRequest(command,prefix){
+ if(!writer||closing||cardWait)throw Error('请重新连接串口')
+ return new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>cardWait?.done('AMI ERR TIMEOUT'),2600)
+  cardWait={prefix,done(line){
+   clearTimeout(timer);cardWait=null
+   const reason=line.split(' ')[2]
+   if(line.startsWith('AMI ERR '))reject(Error(({OFFLINE:'请先连接右手柄',BUSY:'读取中，请等扫描结束再切卡',INVALID:'文件或传输校验失败',STORAGE:'板载存储操作失败',EMPTY:'板上没有卡片',TIMEOUT:'板子未响应，请检查连接',CLOSE:'已断开串口'})[reason]||'操作失败'))
+   else resolve(line)
+  }}
+  send(command)
+ })
+}
+async function cardAction(action,item){
+ if(cardBusy||!cardState||!online)return
+ cardBusy=true;cardMessage='';cardPaint()
+ try{
+  if(action==='USE'){
+   const hash=cardHash(item.data)
+   if(await cardRequest('AMI BEGIN '+hash,'AMI NEXT ')!=='AMI NEXT 0')throw Error('无法开始传输')
+   for(let off=0;off<540;off+=32){
+    const chunk=item.data.slice(off,off+32)
+    cardMessage='正在载入 · '+Math.floor(off/540*100)+'%';cardPaint()
+    const ack=await cardRequest('AMI DATA '+off+' '+cardHex(chunk),'AMI NEXT ')
+    if(ack!=='AMI NEXT '+(off+chunk.length))throw Error('传输位置错误，请重新载入')
+   }
+  }
+  if(action==='GET'){
+   const bytes=new Uint8Array(540),{hash,id}=cardState
+   for(let off=0;off<540;off+=32){
+    const row=(await cardRequest('AMI GET '+off,'AMI BLOCK ')).split(' ')
+    if(+row[2]!==off||!/^[0-9a-f]+$/i.test(row[3])||row[3].length!==2*Math.min(32,540-off))throw Error('分块数据异常')
+    bytes.set(row[3].match(/../g).map(x=>parseInt(x,16)),off)
+   }
+   if(cardHash(bytes)!==hash)throw Error('卡片内容已变化，请重新导出')
+   const link=document.createElement('a')
+   link.href=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}))
+   link.download='amiibo-'+id+'.bin';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000)
+   return
+  }
+  await cardRequest('AMI '+action,'AMI OK')
+  await cardRequest('AMI','AMI id=')
+  if(action==='USE'&&cardState.hash!==cardHash(item.data))throw Error('卡片校验失败，请重试')
+  toast(({USE:'已载入板上内存',TAP:'已请求刷一次',HOLD:'已开启持续贴卡',LIFT:'已移开',SAVE:'已保存开机卡片',CLEAR:'已清除板上卡片'})[action])
+ }catch(e){toast(e.message)}
+ finally{cardMessage='';cardBusy=false;cardPaint()}
+}
+for(const key of ['amiFiles','amiFolder']){
+ $(key+'Btn').onclick=()=>$(key).click()
+ $(key).onchange=()=>importCards($(key))
+}
+$('amiSearch').oninput=cardList
+$('amiEmpty').onclick=()=>confirmAction('清空本地列表','原始文件和板上卡片都会保留。',()=>{
+ for(const item of cards.values())if(item.url)URL.revokeObjectURL(item.url)
+ cards.clear();txt('amiNote','已清空本地列表');cardList();cardPaint()
+})
+$('amiSave').onclick=()=>confirmAction('保存开机卡片','将当前副本写入开发板并替换之前保存的卡片。',()=>cardAction('SAVE'))
+$('amiClear').onclick=()=>confirmAction('清除板上卡片','清除内存副本及开机卡片，未保存的游戏写回将丢失。原始文件和本地列表保留。',()=>cardAction('CLEAR'))
+for(const [id,action] of Object.entries({amiTap:'TAP',amiHold:'HOLD',amiLift:'LIFT',amiExport:'GET'}))$(id).onclick=()=>cardAction(action)
+cardList()
+setInterval(()=>{if(online&&page==='ami'&&!cardBusy&&!document.hidden)send('AMI')},800)
+
 function parse(l){
+ if(l.startsWith('AMI ')){cardParse(l);return}
  if(!l)return
  if(l.startsWith('AUTO_A_OK ')){
   autoA=l.endsWith(' 1');finishAuto()
@@ -870,7 +1080,7 @@ async function readLoop(r){
 }
 async function closePort(reason='已断开串口。蓝牙直连仍可独立工作。'){
  if(closing)return
- closing=true;stopPC();queue=[];enable()
+ closing=true;stopPC();queue=[];enable();cardWait?.done('AMI ERR CLOSE');cardState=null
  try{if(reader)await reader.cancel();await reading}catch(e){log(String(e))}
  try{if(writer){await writer.ready.catch(()=>{});writer.releaseLock()}}catch(e){log(String(e))}
  try{if(port)await port.close()}catch(e){log(String(e))}
@@ -878,6 +1088,7 @@ async function closePort(reason='已断开串口。蓝牙直连仍可独立工�
  clearTimeout(saveTimer);clearTimeout(scanTimer);txt('pin','');txt('hint','已配对设备会自动重连。')
  cfg=fresh();ready={L:false,R:false};dev={};sides={};lastMotion={};board=fw='';boardInputs=27;holdUntil=0;trail=[]
  resetGrip()
+ if(page==='ami')cardPaint()
  if($('dialog').open)$('dialog').close()
  selection();statusUI();options();paint([0,0,0,0,0,0]);notice(reason)
  if(page==='keys')buildMap()
@@ -976,6 +1187,9 @@ function shortcut(e){
   keyboardWanted=false;stopPC();return
  }
  if(e.ctrlKey||e.altKey||e.metaKey)return
+ if(k==='F10'&&page==='ami'&&!inputField(e.target)){
+  e.preventDefault();if(!e.repeat)$('amiTap').click();return
+ }
  const fn=/^F[6789]$/.test(k)?+k[1]-6:-1
  const alt=page==='home'&&!editing&&!inputField(e.target)&&!e.shiftKey&&/^Digit[1-4]$/.test(k)&&!pc.codes.includes(k)?+k[5]-1:-1
  const action=fn>=0?fn:alt
