@@ -2,6 +2,12 @@
 
 [项目首页](README.md) · [所有版本](https://github.com/easyworld/TwinJoy/releases)
 
+## [v1.7](https://github.com/easyworld/TwinJoy/releases/tag/v1.7) · 2026-12-18
+
+- 新增[主机连接](docs/GUIDE.md#主机连接)管理，支持显式唤醒、重新连接、暂停回连和单独清除主机配对。可查看两侧连接间隔和外设报告的电量。
+- 扩展[网页配置方案](docs/GUIDE.md#配置方案)，支持单个或批量 JSON 迁移、同名处理、复制、重命名、更新和开机配置回读。
+- [amiibo 卡库](docs/GUIDE.md#卡库与读取记录)支持收藏、重命名、可选浏览器存储及最近读卡耗时。增加连刷换卡后的短暂移开时间，保留原有读取时序与写回保护。
+
 ## [v1.6](https://github.com/easyworld/TwinJoy/releases/tag/v1.6) · 2026-12-18
 
 - 新增 [amiibo 单卡连刷](docs/GUIDE.md#单卡连刷)。网页在本地校验备份、生成随机 UID 副本并预载，切回手柄总览后仍能操作，任意页面都可停止。

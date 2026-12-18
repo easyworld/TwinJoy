@@ -21,7 +21,7 @@ typedef struct {
     // Only the BLE host task mutates these fields. No flash writes on rotation.
     bool running, queued, write_seen, fast_hold;
     unsigned generation, session;
-    int64_t lease;
+    int64_t lease,removed_until;
     ami_scan_t scan;
 } ami_t;
 
@@ -54,6 +54,7 @@ static void ami_trigger(ami_t *a,bool hold,int64_t now){
 static void ami_lift(ami_t *a){
     ami_scan_t *s=&a->scan;
     a->fast_hold=false;
+    a->removed_until=0;
     s->held=s->tap=false;
     if(s->polling && !s->result_len && !s->write_len && !s->write_at){
         s->state=0;
@@ -65,6 +66,12 @@ static void ami_lift(ami_t *a){
 }
 static uint8_t ami_tick(ami_t *a,int64_t now){
     ami_scan_t *s=&a->scan;
+    if(a->running && a->removed_until && now>=a->removed_until){
+        a->removed_until=0;
+        if(s->held && s->polling && !s->present && (!s->deadline || now<s->deadline)){
+            s->empty_at=0;s->tag_at=now+AMI_FAST_DETECT;
+        }
+    }
     if(s->tag_at && now>=s->tag_at){
         s->tag_at=0;s->state=1;s->status=9;s->present=true;
     }
@@ -135,7 +142,12 @@ static int ami_command(ami_t *a,uint8_t sub,const uint8_t *p,unsigned n,uint8_t 
         s->deadline=window?now+window:0;
         s->present=a->loaded && (held||tap);
         s->status=s->present?9:1;
-        if(s->present)s->tag_at=now+((a->running || a->fast_hold)?AMI_FAST_DETECT:300);
+        // The console may check for removal ~1 s after a successful read.
+        // Keep that short poll empty rather than exposing the next UID early.
+        if(a->running && now<a->removed_until){
+            s->present=false;s->status=1;
+            s->empty_at=s->deadline;
+        }else if(s->present)s->tag_at=now+((a->running || a->fast_hold)?AMI_FAST_DETECT:300);
         else s->empty_at=s->deadline;
         return 0;
     }

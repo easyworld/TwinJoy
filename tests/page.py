@@ -361,13 +361,13 @@ with sync_playwright() as w:
   card_file('invalid',bytes(540)),card_file('short',fixture[:531]),
   card_file('test-b',fixture[:90]+bytes([3])+bytes(481))])
  t.wait_for_function('cards.size===2')
- assert t.locator('#amiList button').count()==2
+ assert t.locator('#amiList button[data-hash]').count()==2
  t.fill('#amiSearch','test-a')
- assert t.locator('#amiList button').count()==1
+ assert t.locator('#amiList button[data-hash]').count()==1
  t.click('#open');state('BOTH')
- assert t.is_disabled('#amiList button')
+ assert t.is_disabled('#amiList button[data-hash]')
  do("inject('AMI id=- hash=00000000 saved=0 dirty=0 poll=0 state=0 tap=0 held=0 reads=0 writes=0')")
- t.click('#amiList button')
+ t.click('#amiList button[data-hash]')
  t.wait_for_function("out.some(c=>c.startsWith('AMI BEGIN '))")
  do("inject('AMI NEXT 0')")
  t.wait_for_function("out.some(c=>c.startsWith('AMI DATA 0 ')&&c.length<96)")
@@ -457,4 +457,52 @@ with sync_playwright() as w:
  do("forgetKey()")
  assert do("!retail") and not errors
  print('PASS v1.6 synthetic UID roundtrip, tamper detection, global stop layout and write pause')
+ # All files in these cases are generated in memory.
+ do("host={paused:'0',wake:'0',bonds:'3'};statusUI()")
+ t.click('[data-go=profiles]')
+ assert do("""()=>{
+  const p=cleanProfile({name:'portable',cfg:fresh(),pc:{gain:44,codes:[...codes],mouse:Array(7).fill(0)}})
+  const doc={format:'TwinJoy',version:1,profiles:[p]}
+  for(const bad of [{version:2},{profiles:[{...p,secret:'bad'}]},
+    {profiles:[{...p,cfg:{...p.cfg,mode:5}}]},{profiles:[{...p,pc:{...p.pc,codes:[]}}]},
+    {profiles:[{...p,cfg:{...p.cfg,bind:Array(32).fill(27)}}]}]){
+   try{readProfiles({...doc,...bad});return false}catch{}
+  }
+  const a=profiles.length
+  mergeProfiles(readProfiles(doc),'copy');mergeProfiles(readProfiles(doc),'copy')
+  mergeProfiles([p],'skip');mergeProfiles([p],'replace')
+  return profiles.length===a+2&&profiles.at(-1).name==='portable (2)'
+ }""")
+ t.locator('#list .item').last.get_by_text('重命名').click()
+ t.fill('#dinner input','长'*32);t.click('#ok')
+ with t.expect_download() as dl:t.click('#exportProfiles')
+ import json
+ data=json.loads(dl.value.path().read_bytes())
+ assert data['format']=='TwinJoy' and len(data['profiles'])>=3
+ t.locator('#profileFile').set_input_files(dl.value.path());t.wait_for_function("$('dialog').open")
+ t.click('#cancel')
+ for page in ('profiles','system','ami'):
+  t.click('[data-go='+page+']')
+  for width in (320,390,768,1040,1366):
+   t.set_viewport_size({'width':width,'height':800})
+   assert do('document.documentElement.scrollWidth<=innerWidth'),(page,width)
+ t.locator('#amiList button.plain').first.click()
+ t.fill('#dinner input:not([type=checkbox])','synthetic')
+ t.check('#dinner input[type=checkbox]');t.click('#ok')
+ assert do("!localStorage.getItem('tj1-library')")
+ t.click('#rememberCards');t.click('#ok')
+ assert do("stored('library',[]).some(([name,star])=>star&&name==='synthetic')")
+ t.click('#rememberCards')
+ assert do("!localStorage.getItem('tj1-library')")
+ do("nfcEvent('NFC POLL 7 0 100');nfcEvent('NFC LAST 7 0 1010');nfcEvent('NFC LAST 7 0 1011')")
+ assert do('recentReads===1&&recentMs===910')
+ do("host={bonds:'0',wake:'0',paused:'0'};hostUI()")
+ assert t.is_disabled('#wake') and not errors
+ do("parse('HID-M saved=1 conn=1 enc=1 ready=1 sub=2 rx=5 bad=0 muted=0 gain=44 busy=0 battery=0')")
+ assert '电量 0%' in t.inner_text('#rxM')
+ do("parse('HID-M saved=1 conn=1 enc=1 ready=1 sub=2 rx=5 bad=0 muted=0 gain=44 busy=0 battery=73')")
+ assert '电量 73%' in t.inner_text('#rxM')
+ do("parse('HID-M saved=1 conn=0 enc=0 ready=0 sub=0 rx=0 bad=0 muted=0 gain=44 busy=0 battery=-1')")
+ assert '电量 未知' in t.inner_text('#rxM') and not errors
+ print('PASS v1.7 profiles, JSON validation, conflicts, card opt-in, timing, diagnostics and layout')
  b.close()

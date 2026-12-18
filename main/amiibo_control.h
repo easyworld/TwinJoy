@@ -84,6 +84,7 @@ static void ami_sent(uint8_t sub,const uint8_t *v,int64_t ms){
     }
     ami_activate();
     ami.generation++;
+    ami.removed_until=ms+1250;
     ami_event("READY",esp_timer_get_time()/1000);
 }
 static int ami_digit(char c){

@@ -73,6 +73,8 @@ static nvs_handle_t nv;
 #include "amiibo_control.h"
 static int gap(struct ble_gap_event *e,void *arg);
 static int adv=-1,prefer=0;
+static bool host_paused,wake_timeout;
+static int64_t wake_until;
 static int64_t rotate_at,restart_at,grip_resume_at;
 #include "controller_identity.h"
 #include "grip.h"
@@ -163,12 +165,16 @@ static int install_key(ble_addr_t peer,const uint8_t *ltk){
 // NimBLE indexes a peripheral LTK by central address. Bring up one link at
 // a time and install that side's key before accepting its connection.
 static void next_ad(int64_t now){
-    if(now<restart_at || now<grip_resume_at)return;
+    if(host_paused || now<restart_at || now<grip_resume_at)return;
     for(int i=0;i<2;i++){
         if(ONLINE(&pad[i]) && !pad[i].encrypted && now-pad[i].connected_at<12000000)return;
     }
     bool free0=pad[0].enabled && !ONLINE(&pad[0]);
     bool free1=pad[1].enabled && !ONLINE(&pad[1]);
+    if(wake_until){
+        free0=free0 && pad[0].bonded;
+        free1=free1 && pad[1].bonded;
+    }
     if(adv>=0 && !ble_gap_adv_active())return;
     if(ble_gap_adv_active()){
         if(adv>=0 && pad[adv].enabled && (!(free0&&free1) || now<rotate_at))return;
@@ -188,6 +194,11 @@ static void next_ad(int64_t now){
     if(j->bonded)memcpy(raw+17,j->bond.peer.val,6);
     struct ble_gap_adv_params p={.conn_mode=BLE_GAP_CONN_MODE_UND,
         .disc_mode=BLE_GAP_DISC_MODE_GEN,.itvl_min=48,.itvl_max=96};
+    if(wake_until && j->bonded){
+        // XD2Joy ADV_OFF_WAKE = manufacturer-specific data byte 11.
+        raw[5+11]=0x81;
+        p.itvl_min=p.itvl_max=0x20;
+    }
     int rc=ble_gap_adv_set_data(raw,sizeof raw);
     if(!rc)rc=ble_gap_adv_start(BLE_OWN_ADDR_PUBLIC,
         NULL,BLE_HS_FOREVER,&p,gap,j);
@@ -283,7 +294,7 @@ static void command(side_t *j,const uint8_t *d,int size){
             // Give just that path another second before pressing the chord.
             bool late_left=grip.from_single && grip.deadline && j->left && pad[0].setup_query;
             j->grip_after=esp_timer_get_time()+(late_left ? 1400000 : 400000);
-            if(!setup_used && j->enabled && grip_screen() && grip_initialized()){
+            if(!host_paused && !setup_used && j->enabled && grip_screen() && grip_initialized()){
                 setup_used=true;
                 if(!grip_active(&grip))grip_arm(&grip,grip.selected,esp_timer_get_time());
             }
@@ -355,7 +366,7 @@ static int gap(struct ble_gap_event *e,void *arg){
         if(e->connect.status)break;
         j->connected_at=esp_timer_get_time();
         j->conn=e->connect.conn_handle;
-        if(!j->enabled){ble_gap_terminate(j->conn,BLE_ERR_REM_USER_CONN_TERM);break;}
+        if(host_paused || !j->enabled){ble_gap_terminate(j->conn,BLE_ERR_REM_USER_CONN_TERM);break;}
         if(!ble_gap_conn_find(j->conn,&desc)){
             j->interval=desc.conn_itvl;
             printf("PEER type=%d oui=%02x%02x%02x\n",desc.peer_id_addr.type,desc.peer_id_addr.val[5],desc.peer_id_addr.val[4],desc.peer_id_addr.val[3]);
@@ -396,7 +407,7 @@ static int gap(struct ble_gap_event *e,void *arg){
                 j->bond.peer=desc.peer_id_addr;
                 memcpy(j->bond.key,j->candidate,16);
                 j->bonded=true;j->pending=false;
-                if(j->enabled)grip_arm(&grip,grip.selected,esp_timer_get_time());
+                if(!host_paused && j->enabled)grip_arm(&grip,grip.selected,esp_timer_get_time());
                 esp_err_t rc=nvs_set_blob(nv,j->name,&j->bond,sizeof j->bond);
                 if(!rc) rc=nvs_commit(nv);
                 printf("SAVE %s\n",esp_err_to_name(rc));
@@ -415,6 +426,7 @@ static int gap(struct ble_gap_event *e,void *arg){
 
 #include "hid_host.h"
 #include "motion_control.h"
+#include "console.h"
 static void shell_status(void){
     char rgb[2][25];
     for(int i=0;i<2;i++)
@@ -440,6 +452,8 @@ static void shell_set(const char *arg){
     shell_status();
 }
 static void status(void){
+    console_status();
+    profile_status();
     grip_status();
     bind_status();
     motion_status();
@@ -466,6 +480,7 @@ static void select_grip(uint8_t target,bool persist){
         saved_grip=target;
     }
     if(grip.selected!=target){
+        console_cancel();
         // A horizontal player assignment can survive L+R while that link
         // stays up. Release the old assignment before advertising the pair.
         bool regroup=persist && target==GRIP_BOTH && grip.selected &&
@@ -491,6 +506,7 @@ static void select_grip(uint8_t target,bool persist){
     grip_status();
 }
 static void serial_line(const char *line){
+    if(!strncmp(line,"HOST",4) && (!line[4] || line[4]==' ')){console_line(line+4);return;}
     if(!strcmp(line,"SHELL")){shell_status();return;}
     if(!strncmp(line,"SHELL ",6)){shell_set(line+6);return;}
     if(!strncmp(line,"AMI",3) && (!line[3] || line[3]==' ')){ami_line(line+3);return;}
@@ -620,6 +636,7 @@ static void input_tick(struct ble_npl_event *ev){
 #endif
     int64_t now=esp_timer_get_time();
 
+    console_tick(now);
     ami_watch(now/1000);
     hid_poll(now);
     service_grip(now);

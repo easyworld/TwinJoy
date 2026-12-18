@@ -159,6 +159,13 @@ int main(void){
     assert(ami.generation==1 && ami.scan.held && ami.running && !ami.queued);
     assert(!memcmp(ami.data,tag,540) && !stored);
     sent(4,NULL,0);assert(ami.generation==1);
+    now+=1000;sent(3,window,3);assert(!ami.scan.present);
+    sent(5,NULL,0);assert(!response[4]);sent(4,NULL,0);
+    assert(ami.generation==1);
+    sent(3,window,3);assert(!ami.scan.present);
+    now+=250;ami_tick(&ami,now);assert(!ami.scan.present);
+    now+=AMI_FAST_DETECT;ami_tick(&ami,now);assert(ami.scan.present);
+    sent(4,NULL,0);assert(ami.generation==1);
     next_uid();ami_line(" PREP 1");sent(3,window,3);sent(6,read,sizeof read);
     ami_line(" STOP");assert(!ami.running && !ami.queued && !ami.scan.held);
     finish_read();sent(4,NULL,0);assert(ami.generation==1 && ami.data[1]!=tag[1]);

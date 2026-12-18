@@ -149,6 +149,17 @@ dialog{width:min(480px,95%);color:inherit;border:1px solid #414956;padding:24px;
 #runHint{min-height:3em;color:var(--mut);font-size:13px}
 @media(min-width:1041px) and (max-width:1190px){#runBadge{left:6px;width:144px;padding-inline:3px}}
 @media(max-width:1040px){body:has(#runBadge:not([hidden])) #toast{bottom:70px}#runBadge{top:auto;left:auto;right:14px;bottom:12px;box-shadow:0 3px 18px #0008}main{padding-bottom:62px}}
+#hostSides>div{padding:15px;background:#101216;border:1px solid var(--line);border-radius:12px;line-height:1.8;white-space:pre-line}
+#hostSides>div.live{border-color:#347962;color:#91f5cd}
+#hostSides{gap:10px}
+#wakeQuick{color:var(--accent,#69dbff);white-space:nowrap}
+#profiles .item{flex-wrap:wrap;gap:7px;padding-block:14px}
+#profiles .item span,#activeProfile{overflow-wrap:anywhere}
+#profiles .item span{min-width:150px}
+#profiles .item button{font-size:13px;padding:7px 10px}
+#activeProfile{color:#8ce4fc}
+#profiles .split{flex-wrap:wrap;gap:10px}
+#profiles input.grow{min-width:0}
 </style></head><body>
 <aside>
 <div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><g transform="skewX(-10) translate(3 0)"><path fill="#68d9ff" fill-rule="evenodd" d="M16 3H11Q2 3 2 13V32H16ZM11.8 11a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/><path fill="#ff8062" fill-rule="evenodd" d="M20 33h5q9 0 9-10V4H20ZM30 25a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></g></svg>TwinJoy</div>
@@ -175,7 +186,7 @@ dialog{width:min(480px,95%);color:inherit;border:1px solid #414956;padding:24px;
 <button data-grip-choice="RIGHT"><i class="half r"></i>仅右手柄</button>
 </div>
 <div id="stage"></div>
-<footer class="split"><div><span class="lamp" role="status" id="gripStatus"></span><small id="guide"></small></div><button class="plain" id="regroup" data-icon="reset">重新组合</button></footer>
+<footer class="split"><div><span class="lamp" role="status" id="gripStatus"></span><small id="guide"></small></div><button id="wakeQuick" hidden>唤醒主机</button><button class="plain" id="regroup" data-icon="reset">重新组合</button></footer>
 </article>
 <article id="leftKeys"><div class="split"><h2>常用键位</h2><small>电脑键盘</small></div>
 <div id="leftList"></div>
@@ -216,6 +227,8 @@ dialog{width:min(480px,95%);color:inherit;border:1px solid #414956;padding:24px;
    <input type="file" multiple hidden id="amiFiles" accept=".bin">
    <input type="file" multiple hidden id="amiFolder" webkitdirectory>
    <input id="amiSearch" type="search" placeholder="搜索文件名或角色 ID" aria-label="搜索卡库">
+   <div class="row tight"><button id="favorites" aria-pressed="false">只看收藏</button>
+    <label><input type="checkbox" id="rememberCards"> 在此浏览器记住卡库</label></div>
    <div id="amiList"></div>
    <div class="split"><small id="amiNote" role="status">文件只在当前页面中使用，刷新后需重新导入。</small><button class="plain" id="amiEmpty">清空列表</button></div>
   </article>
@@ -226,6 +239,7 @@ dialog{width:min(480px,95%);color:inherit;border:1px solid #414956;padding:24px;
     <div><h3 id="amiName">尚未载入</h3><small id="amiId"></small></div>
    </div>
    <div class="row tight"><button id="amiTap" class="primary grow">刷一次 · F10</button><button id="amiHold">持续贴卡</button><button id="amiLift">移开</button></div>
+   <small id="amiRecent">等待本次连接的读卡记录</small>
    <div id="amiHint" role="status"></div>
    <div class="stack" id="runBox">
     <div class="split"><h3>单卡连刷 · 随机 UID</h3><div class="row tight"><button class="plain" id="keyPick">导入密钥</button><button class="plain" id="keyForget">忘记</button></div></div>
@@ -250,9 +264,28 @@ dialog{width:min(480px,95%);color:inherit;border:1px solid #414956;padding:24px;
 <div class="split"><h2>应用到开发板</h2><div class="row"><button id="shellReset" data-icon="reset">恢复默认值</button><button class="primary" id="shellSave" data-icon="save" disabled>保存并回连</button></div></div>
 <p id="shellHint" role="status"></p>
 </article></section>
-<section id="profiles" class="stack" hidden><article class="stack"><h2>本地配置</h2><p>保存当前模式、灵敏度、按钮映射和电脑转发参数。切换配置会立即应用，点击“保存到板子”可设为开机配置。电脑键鼠设置只在本浏览器保存。</p><form class="row" id="create"><input class="grow" id="profileName" maxlength="32" required placeholder="输入游戏或方案名" aria-label="配置名"><button class="primary" data-need="usb">保存当前配置</button></form><div id="list"></div></article></section>
+<section id="profiles" class="stack" hidden>
+ <article class="stack">
+  <div class="split"><h2>当前配置</h2><button id="profileRead" disabled>读取开机配置</button></div>
+  <div id="activeProfile" role="status"></div>
+  <p>应用方案即时生效。点击「保存到板子」将运动参数和直连映射设为唯一的开机配置。电脑键鼠设置保留在浏览器中。</p>
+  <form class="row" id="create"><input class="grow" id="profileName" maxlength="32" required placeholder="输入游戏或方案名" aria-label="配置名"><button class="primary" data-need="usb">另存为方案</button></form>
+ </article>
+ <article class="stack">
+  <div class="split"><h2>本地方案</h2><div class="row tight"><button id="importProfiles">导入 JSON</button><button id="exportProfiles">导出全部</button></div></div>
+  <input id="profileFile" hidden type="file" multiple accept=".json,application/json">
+  <small>支持跨型号迁移。导入不会自动应用，同名方案会询问处理方式。请勿在名称中包含隐私信息。</small>
+  <div id="list"></div>
+ </article>
+</section>
 <section id="system" class="stack" hidden>
-<article class="stack"><h2>手柄连接</h2><p>在「手柄总览」选择手柄模式。切换模式时请先在 Switch 2 打开「更改握法／顺序」。如果主机没有识别出握法，可点击「重新组合」。</p><pre id="stats">等待设备</pre></article>
+<article class="stack">
+ <div class="split"><h2>主机连接</h2><button class="primary" id="wake">唤醒主机</button></div>
+ <p id="hostHint" role="status">连接开发板后查看配对状态。</p>
+ <div class="cols" id="hostSides"><div id="hostL"></div><div id="hostR"></div></div>
+ <div class="row"><button id="hostConnect">重新连接</button><button id="hostPause">断开并暂停回连</button><button class="danger" id="hostForget">清除主机配对</button></div>
+ <details><summary>连接统计</summary><pre id="stats">等待设备</pre></details>
+</article>
 <article class="stack"><div class="split"><h2>串口记录</h2><button id="clear">清空记录</button></div><pre id="log"></pre><p>网页通过 Web Serial 访问开发板。总览页连接后启用键盘，按 Esc 暂停。切换窗口会释放按键和摇杆。直连不依赖网页，断开串口后仍可用。</p></article>
 </section>
 </div></main>
@@ -386,7 +419,7 @@ function gripInfo(){
  !good?'正在等待'+label:done?label+'已自动确认':aSent?'已发送确认键 · 请查看主机':lastChord&&gripAttempt>=3?'已尝试 3 次 · 请查看主机提示':lastChord?'已发送 '+lastChord+' · 请在主机上确认':label+'已就绪'
  if($('gripStatus').textContent!==msg)txt('gripStatus',msg)
  $('gripStatus').classList.toggle('live',good&&!pendingGrip)
- $('regroup').hidden=!online
+ $('regroup').hidden=!online||canWake()
  $('regroup').disabled=!good||!!pendingGrip||waiting||retry||confirming||gripState==='holding'
  all('[data-grip-choice]').forEach(b=>b.disabled=!!pendingGrip||opening||closing)
 }
@@ -450,6 +483,7 @@ function go(dest){
  $('profilePick').parentElement.hidden=page==='ami'||page==='appearance'
  if(page==='appearance')shellUI()
  if(page==='ami'){cardPaint();if(online)send('AMI')}
+ if(page==='profiles'){profileUI();if(online&&host)send('PROFILE')}
  if(page==='keys')buildMap()
  if(page==='scope')plots()
  resumeKeyboard();window.scrollTo(0,0)
@@ -671,6 +705,12 @@ function bindPad(b){
   if(pcMode==='both'||(e.button!==0&&!secondary))return
   e.preventDefault()
   if(editing){if(!secondary)quickBind(i);return}
+  if(i===18&&!ready.R&&canWake()){
+   cancelHome();b.setPointerCapture(e.pointerId)
+   wakePointer=e.pointerId
+   wakeTimer=setTimeout(()=>{if(canWake()&&b.hasPointerCapture(e.pointerId))wakeConsole();cancelHome()},1000)
+   return
+  }
   if(!ready[side])return toast('该侧手柄尚未就绪')
   if(document.activeElement?.matches('input,select,button'))document.activeElement.blur()
   if(isStick&&!secondary)return beginDrag(b,i,e)
@@ -678,6 +718,7 @@ function bindPad(b){
   held.set(e.pointerId,i);pulses.set(i,performance.now()+65)
  }
  b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>{
+  if(wakePointer===e.pointerId)cancelHome()
   held.delete(e.pointerId)
   if(isStick)endDrag(i,e,e.type==='pointerup')
  }
@@ -712,6 +753,58 @@ const modeTips={
  'ESP32-S3':'切换鼠标模式时，S3 模拟的手柄通常会与 Switch 2 保持连接。顶部仍显示「在线」时，可直接继续操作。',
  'ESP32-C6':'切换鼠标模式时，C6 模拟的手柄通常会与 Switch 2 保持连接。顶部仍显示「在线」时，可直接继续操作。'
 }
+let host=null,wakeTimer,wakePointer=null
+function cancelHome(){clearTimeout(wakeTimer);wakePointer=null}
+window.addEventListener('blur',cancelHome)
+function canWake(){
+ return online&&!!host&&!!(+host.bonds&({LEFT:2,RIGHT:1,BOTH:3}[grip]))&&
+  ![sides.L,sides.R].some(a=>a?.conn==='1')
+}
+function wakeConsole(){
+ if(!canWake()||+host.wake)return
+ send('HOST WAKE')
+}
+$('wakeQuick').onclick=$('wake').onclick=wakeConsole
+$('hostPause').onclick=()=>{stopPC();send('HOST PAUSE\n?')}
+$('hostConnect').onclick=()=>{stopPC();send('HOST CONNECT\n?')}
+$('hostForget').onclick=()=>confirmAction('清除两侧主机配对？',
+ '仅删除开发板的左右手柄配对，之后需要在主机重新配对。键鼠配对、配置、外观和卡片都会保留。',()=>{
+ if(!online||host?.paused!=='1'||sides.L?.conn==='1'||sides.R?.conn==='1')return toast('请先断开并暂停回连')
+ send('HOST FORGET CONFIRM\n?')
+})
+function hostUI(){
+ const ok=online&&!!host,connected=sides.L?.conn==='1'||sides.R?.conn==='1'
+ const busy=ok&&+host.wake>0,hold=ok&&host.paused==='1'
+ const label=busy?'唤醒中 · '+host.wake+'s':host?.timeout==='1'?'重试唤醒':'唤醒主机'
+ for(const id of ['wakeQuick','wake']){
+  $(id).disabled=!canWake()||busy
+  txt(id,label)
+ }
+ $('wakeQuick').hidden=!canWake()
+ $('hostPause').disabled=!ok||hold
+ $('hostConnect').disabled=!ok||busy
+ $('hostForget').disabled=!ok||!hold||connected||!+host.bonds
+ txt('hostConnect',hold?'恢复连接':'重新连接')
+ for(const k of ['L','R']){
+  const a=sides[k],id='host'+k
+  $(id).classList.toggle('live',!!ready[k])
+  txt(id,(k==='L'?'左':'右')+'手柄　'+(!a?'':a.bond==='1'?'已配对':'未配对')+'\n'+
+   (!a?'等待设备':ready[k]?'在线 · '+(+a.us/1000)+' ms':a.enabled==='0'?'已停用':a.conn==='1'?'正在初始化':hold?'已暂停回连':a.adv==='1'?'正在广播':'离线'))
+ }
+ const msg=!online?'请先连接开发板。':!host?'主机管理需要 v1.7 固件。':
+  busy?'正在广播，请等待主机画面恢复。':hold?'已暂停自动回连，重启后恢复。可在这里清除主机配对。':
+  gripReady()?'手柄在线。重新连接会短暂断开手柄，清除配对前请先断开并暂停回连。':
+  connected?'等待手柄初始化。若长时间未就绪，请重新连接。':
+  !canWake()?'当前模式尚未配对。请打开主机「手柄 → 更改握法／顺序」。':
+  host.timeout==='1'?'唤醒超时。请检查主机电量、距离和配对，再重试。':
+  '已配对，等待主机连接。休眠时可点「唤醒主机」'+(grip==='LEFT'?'。':'，或长按总览中的 HOME 1 秒。')
+ txt('hostHint',msg+(ok&&grip!=='BOTH'?' 单侧唤醒后可能是竖握，需要横握时请在主机上更改握法。':''))
+ if(hold||busy||canWake()){
+  txt('gripStatus',busy?'正在唤醒主机':hold?'已暂停回连':host.timeout==='1'?'唤醒超时':'已配对 · 等待主机')
+  txt('guide',hold?'在连接与诊断中恢复回连':grip==='LEFT'?'点击唤醒主机':'也可长按 HOME 1 秒唤醒')
+  notice('')
+ }
+}
 function statusUI(){
  if(page==='ami')runUI()
  if(page==='appearance')shellUI()
@@ -726,7 +819,8 @@ function statusUI(){
   let a=dev[role],s=a?.ready==='1'?' 已连':a?.busy==='1'?' 连接中':a?.saved==='1'?' 待重连':online?' 未配对':''
   status(role==='M'?'mouse':'keyboard',role==='M'?'鼠标'+s:'键盘'+s,a?.ready==='1')
   txt('dev'+role,(role==='M'?'蓝牙鼠标':'蓝牙键盘')+s)
-  txt('rx'+role,a?'报告 '+a.rx+' · 解析失败 '+a.bad:'等待设备状态')
+  const power=a?.ready==='1'&&+a.battery>=0&&+a.battery<=100?a.battery+'%':'未知'
+  txt('rx'+role,a?'电量 '+power+' · 报告 '+a.rx+' · 解析失败 '+a.bad:'等待设备状态')
   $('forget'+role).disabled=!online||a?.saved!=='1'||a?.busy==='1'
  }
  txt('hidState',!online?'等待连接':paused?'已暂停':dev.M?.ready==='1'?'鼠标已连接':dev.K?.ready==='1'?'键盘已连接':'暂无设备在线')
@@ -744,6 +838,7 @@ function statusUI(){
  txt('stats',Object.entries(sides).filter(([k])=>wantsSide(k)).map(([k,a])=>(k==='L'?'左':'右')+'手柄　'+(ready[k]?'已就绪':'未就绪')+'　连接间隔 '+a.us/1000+' ms　已提交 '+a.sent+'　失败 '+a.drop).join('\n')+(online?'\n指针帧 '+lastMotion.pointer+'　体感帧 '+lastMotion.rotation+'　设备 '+board+'　固件 '+fw:'等待设备'))
  $('open').innerHTML=icon('plug')+(port?'断开串口':'连接设备')
  $('open').className=port?'':'primary'
+ hostUI();profileUI()
  txt('dirty',!online?'':dirty?'未保存到板子':'')
  enable()
 }
@@ -858,31 +953,157 @@ $('resetMap').onclick=()=>confirmAction('重置此组映射','恢复当前输入
  else{cfg.bind.fill(0,src?7:0,src?32:7);change(bind());syncOptions()}
  buildMap()
 })
+let bootProfile=null,selectedProfile=''
+function cleanProfile(p){
+ const invalid=()=>{throw Error('方案格式错误，请检查名称、参数范围和按键映射')}
+ const keys=(obj,fields)=>{if(!obj||typeof obj!=='object'||Object.keys(obj).sort().join(' ')!==fields)invalid()}
+ const int=(v,min,max)=>{if(!Number.isInteger(v)||v<min||v>max)invalid();return v}
+ const map=(a,n)=>{if(!Array.isArray(a)||a.length!==n)invalid();return a.map(v=>int(v,0,26))}
+ keys(p,'cfg name pc')
+ keys(p.cfg,'bind flags gain gg mg mode')
+ keys(p.pc,'codes gain mouse')
+ if(typeof p.name!=='string'||!p.name.trim()||p.name.length>32||/[\x00-\x1f]/.test(p.name))invalid()
+ const c=p.cfg,k=p.pc
+ if(!Array.isArray(k.codes)||k.codes.length!==25||new Set(k.codes).size!==25||
+   k.codes.some(x=>typeof x!=='string'||!/^[A-Za-z][A-Za-z0-9]{0,31}$/.test(x)||
+    [...gameDirections,'F6','F7','F8','F9','Tab','Escape','MetaLeft','MetaRight'].includes(x)))invalid()
+ return {name:p.name.trim(),cfg:{mode:int(c.mode,0,2),mg:int(c.mg,10,1000),gg:int(c.gg,1,800),
+  flags:int(c.flags,0,15),gain:int(c.gain,1,150),bind:map(c.bind,32)},
+  pc:{codes:[...k.codes],gain:int(k.gain,5,130),mouse:map(k.mouse,7)}}
+}
+function readProfiles(data){
+ if(!data||Object.keys(data).sort().join(' ')!=='format profiles version'||data.format!=='TwinJoy'||
+    data.version!==1||!Array.isArray(data.profiles)||!data.profiles.length||data.profiles.length>250)
+  throw Error('需要 TwinJoy 方案文件，单批最多 250 个方案')
+ return data.profiles.map(cleanProfile)
+}
+function exportProfiles(items){
+ try{
+  const json=JSON.stringify({format:'TwinJoy',version:1,profiles:items.map(cleanProfile)},null,2)
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(new Blob([json],{type:'application/json'}))
+  link.download=items.length===1?'TwinJoy-profile.json':'TwinJoy-profiles.json'
+  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000)
+ }catch(e){toast(e.message)}
+}
+function saveLibrary(items){
+ if(items.length>250){toast('本地最多保存 250 个方案');return false}
+ if(!persist('profiles',items))return false
+ profiles=items;refreshProfiles();return true
+}
+function freeName(name,items){
+ for(let i=2;;i++){
+  const suffix=' ('+i+')',next=name.slice(0,32-suffix.length)+suffix
+  if(!items.some(p=>p.name===next))return next
+ }
+}
+function mergeProfiles(items,policy){
+ const next=[...profiles]
+ let count=0
+ for(const item of items){
+  const i=next.findIndex(p=>p.name===item.name)
+  if(i<0)next.push(item)
+  else if(policy==='replace')next[i]=item
+  else if(policy==='copy')next.push({...item,name:freeName(item.name,next)})
+  else continue
+  count++
+ }
+ if(saveLibrary(next))toast('已导入 '+count+' 个方案，当前控制保持不变')
+}
+$('exportProfiles').onclick=()=>exportProfiles(profiles)
+$('importProfiles').onclick=()=>$('profileFile').click()
+$('profileFile').onchange=async e=>{
+ const files=[...e.target.files];e.target.value=''
+ if(!files.length)return
+ try{
+  if(files.length>250||files.reduce((n,f)=>n+f.size,0)>1048576)throw Error('导入文件合计不能超过 1 MB')
+  const items=[]
+  for(const file of files)items.push(...readProfiles(JSON.parse(await file.text())))
+  if(items.length>250)throw Error('单批最多导入 250 个方案')
+  const used=new Set(profiles.map(p=>p.name))
+  const clashes=items.filter(p=>{
+   if(used.has(p.name))return true
+   used.add(p.name);return false
+  })
+  if(!clashes.length)return mergeProfiles(items,'copy')
+  const select=document.createElement('select')
+  for(const [k,v] of [['copy','保留两份，自动编号'],['skip','跳过同名方案'],['replace','用导入内容覆盖']])select.add(new Option(v,k))
+  modal(clashes.length+' 个同名方案',select,()=>mergeProfiles(items,select.value),'导入')
+ }catch(err){toast(err instanceof SyntaxError?'JSON 无法解析，未导入任何方案':err.message)}
+}
+function editName(i,copy){
+ const input=document.createElement('input'),p=profiles[i]
+ input.maxLength=32;input.value=copy?freeName(p.name,profiles):p.name
+ modal(copy?'复制方案':'重命名',input,()=>{
+  const name=input.value.trim()
+  if(!name||profiles.some((v,j)=>v.name===name&&(copy||j!==i))){toast('请输入不重复的名称');return false}
+  const next=[...profiles];next[copy?next.length:i]=structuredClone({...p,name})
+  if(!copy&&selectedProfile===p.name)selectedProfile=name
+  return saveLibrary(next)
+ })
+ input.select()
+}
+function profileUI(){
+ const same=(c,d)=>['mode','gain','mg','gg','flags'].every(k=>c[k]===d[k])&&c.bind.join()===d.bind.join()
+ const matches=p=>same(p.cfg,cfg)&&p.pc.gain===pc.gain&&p.pc.codes.join()===pc.codes.join()&&p.pc.mouse.join()===pc.mouse.join()
+ let i=profiles.findIndex(p=>p.name===selectedProfile&&matches(p))
+ if(i<0)i=profiles.findIndex(matches)
+ if(!online)i=-1
+ $('profilePick').value=i<0?'':String(i)
+ $('profileRead').disabled=!chipOK()||!bootProfile||saving
+ if(bootProfile&&online&&initial&&performance.now()>holdUntil&&!saving)dirty=!same(cfg,bootProfile)
+ txt('activeProfile',!online?'未连接开发板 · 可在本地整理或导入方案':
+  '生效中 · '+(i<0?'自定义':profiles[i].name)+' · '+modes[cfg.mode]+(dirty?' · 未保存到板子':bootProfile?' · 与开机配置一致':''))
+}
 function refreshProfiles(){
  $('list').replaceChildren();$('profilePick').replaceChildren(new Option('选择方案',''))
- if(!profiles.length)txt('list','还没有配置方案。连接设备后可以创建。')
+ $('exportProfiles').disabled=!profiles.length
+ if(!profiles.length)txt('list','暂无方案。连接开发板后另存当前配置，或导入 JSON。')
  profiles.forEach((p,i)=>{
   $('profilePick').add(new Option(p.name,i))
-  let r=document.createElement('div'),name=document.createElement('span'),apply=document.createElement('button'),del=document.createElement('button')
-  name.textContent=p.name+' · '+modes[p.cfg.mode];name.className='grow';r.className='item'
-  apply.textContent='应用';apply.dataset.need='usb';apply.onclick=()=>applyProfile(i)
-  del.textContent='删除';del.className='danger';del.onclick=()=>confirmAction('删除本地方案',p.name,()=>{profiles.splice(i,1);persist('profiles',profiles);refreshProfiles()})
-  r.append(name,apply,del);$('list').append(r)
- });enable()
+  const r=document.createElement('div'),name=document.createElement('span')
+  name.textContent=p.name+' · '+modes[p.cfg.mode];name.className='grow';r.className='item';r.append(name)
+  function action(label,fn,need=false){
+   const b=document.createElement('button');b.textContent=label;b.onclick=fn
+   if(need)b.dataset.need='usb'
+   r.append(b);return b
+  }
+  action('应用',()=>applyProfile(i),true)
+  action('更新',()=>confirmAction('用当前配置更新方案？',p.name,()=>{
+   const next=[...profiles];next[i]=structuredClone({name:p.name,cfg,pc});saveLibrary(next)
+  }),true)
+  action('重命名',()=>editName(i,false));action('复制',()=>editName(i,true))
+  action('导出',()=>exportProfiles([p]))
+  action('删除',()=>confirmAction('删除本地方案',p.name,()=>saveLibrary(profiles.filter(v=>v!==p)))).className='danger'
+  $('list').append(r)
+ });enable();profileUI()
 }
 $('create').onsubmit=e=>{
  e.preventDefault()
  const name=$('profileName').value.trim();if(!name||!online)return
- const save=()=>{profiles=profiles.filter(p=>p.name!==name);profiles.push(structuredClone({name,cfg,pc}));if(persist('profiles',profiles))toast('已保存到本浏览器');refreshProfiles();$('profileName').value=''}
+ const save=()=>{
+  selectedProfile=name
+  if(saveLibrary([...profiles.filter(p=>p.name!==name),structuredClone({name,cfg,pc})])){
+   toast('已保存到本浏览器');$('profileName').value=''
+  }
+ }
  if(profiles.some(p=>p.name===name))confirmAction('覆盖同名方案',name,save);else save()
 }
+$('profileRead').onclick=()=>{
+ if(!online||!bootProfile)return
+ const load=()=>{if(online&&bootProfile)applyConfig({cfg:bootProfile,pc,name:''})}
+ if(dirty)confirmAction('读取开机配置？','将替换未保存的板端参数和直连映射，电脑键鼠设置保持不变。',load)
+ else load()
+}
 function applyProfile(i){
- if(!online||!profiles[i])return
- if(extended&&boardInputs<32&&profiles[i].cfg.bind.some((v,j)=>v>=24||(j>=29&&v)))return toast('此方案含截图或背键直连映射，需要 v1.5 固件')
- if(extended&&boardInputs===27&&profiles[i].cfg.bind.some((v,j)=>v>=22||(j>=27&&v)))return toast('此方案含左侧 SL / SR 直连映射，需要 v1.1 固件')
- stopPC();({pc,cfg}=structuredClone(profiles[i]));persist('pc',pc)
+ if(online&&profiles[i])applyConfig(profiles[i])
+}
+function applyConfig(item){
+ if(extended&&boardInputs<32&&item.cfg.bind.some((v,j)=>v>=24||(j>=29&&v)))return toast('此方案含截图或背键直连映射，需要 v1.5 固件')
+ if(extended&&boardInputs===27&&item.cfg.bind.some((v,j)=>v>=22||(j>=27&&v)))return toast('此方案含左侧 SL / SR 直连映射，需要 v1.1 固件')
+ stopPC();({pc,cfg}=structuredClone(item));persist('pc',pc);selectedProfile=item.name
  change(['GAIN '+cfg.gain,tune(),...(extended?[bind()]:[]),'MODE '+cfg.mode].join('\n'))
- $('profilePick').value=i;options();drawPad();if(page==='keys')buildMap()
+ profileUI();options();drawPad();if(page==='keys')buildMap()
  toast(extended?'已应用方案，保存到板子后开机沿用':'v0.9 不支持直连改键，其余参数已应用')
 }
 $('profilePick').onchange=e=>{if(e.target.value!=='')applyProfile(+e.target.value)}
@@ -917,6 +1138,66 @@ $('clear').onclick=()=>txt('log','')
 function fields(l){return Object.fromEntries(l.split(' ').slice(1).map(s=>s.split('=')))}
 // The library and cover images stay in this tab. Only the selected card crosses USB.
 const cards=new Map()
+let onlyFavorites=false,recentReads=0,readStart=null,recentMs=null
+function resetReadStats(){
+ recentReads=0;readStart=recentMs=null;txt('amiRecent','等待本次连接的读卡记录')
+}
+function trackRead(line){
+ const [,kind,session,,raw]=line.split(' '),ms=+raw
+ if(!Number.isFinite(ms))return
+ if(kind==='POLL')readStart={session,ms}
+ if(kind==='END'&&readStart?.session===session)readStart=null
+ if(kind!=='LAST'||readStart?.session!==session||ms<readStart.ms)return
+ recentMs=ms-readStart.ms;readStart=null;recentReads++
+ txt('amiRecent','本次连接已读 '+recentReads+' 次 · 最近开扫至末块 '+recentMs+' ms')
+}
+// Opt-in storage contains only normalized backups and user labels. Never
+// serialize a key, decrypted buffer, cover URL or a generated session card.
+function saveCards(){
+ if(!$('rememberCards').checked)return
+ const rows=[...cards.values()].map(c=>[c.name,!!c.star,cardHex(c.data)])
+ if(!persist('library',rows))txt('amiNote','浏览器保存失败，请检查存储空间。卡库仍可在此页使用。')
+}
+function restoreCards(){
+ const rows=stored('library',null)
+ if(!Array.isArray(rows))return
+ $('rememberCards').checked=true
+ for(const row of rows){
+  if(!Array.isArray(row)||typeof row[0]!=='string'||typeof row[2]!=='string'||!/^[0-9a-f]{1080}$/.test(row[2]))continue
+  const data=cardBytes(Uint8Array.from(row[2].match(/../g),v=>parseInt(v,16)))
+  if(!data)continue
+  cards.set(cardHash(data),{name:row[0],star:!!row[1],data,id:cardHex(data.slice(84,92)).toUpperCase(),url:''})
+ }
+ txt('amiNote','已从本浏览器恢复 '+cards.size+' 张卡。关闭记忆可删除本地存储副本。')
+}
+$('rememberCards').onchange=e=>{
+ const box=e.target
+ if(box.checked){
+  box.checked=false
+  confirmAction('在此浏览器保存卡库？','备份内容、名称和收藏会以未加密形式保存在本机浏览器，不保存密钥和封面。请勿在共用电脑上开启。',()=>{
+   box.checked=true;txt('amiNote','已开启本地记忆。关闭即可删除存储副本。');saveCards()
+  })
+ }else{
+  try{localStorage.removeItem('tj1-library');txt('amiNote','已删除浏览器保存的副本，当前列表保留至关闭页面。')}
+  catch{box.checked=true;toast('删除失败，请清理浏览器站点数据')}
+ }
+}
+$('favorites').onclick=()=>{
+ onlyFavorites=!onlyFavorites
+ $('favorites').classList.toggle('on',onlyFavorites)
+ $('favorites').setAttribute('aria-pressed',onlyFavorites);cardList()
+}
+function editCard(item){
+ const box=document.createElement('div'),name=document.createElement('input'),star=document.createElement('input'),label=document.createElement('label')
+ box.className='stack';name.value=item.name;name.maxLength=160;star.type='checkbox';star.checked=!!item.star
+ label.append(star,' 收藏此卡');box.append(name,label)
+ modal('编辑卡片',box,()=>{
+  if(!name.value.trim()){toast('名称不能为空');return false}
+  item.name=name.value.trim();item.star=star.checked
+  saveCards();cardList();cardPaint()
+ },'保存')
+ name.select()
+}
 let cardState=null,cardWait=null,cardBusy=false,cardMessage='',cardListHash=''
 // Local-only Web Crypto. Layout and key derivation follow XD2Joy-Webtool a2d35da.
 // The key and the authenticated plaintext never cross the serial connection.
@@ -982,11 +1263,11 @@ function runUI(){
   !ready.R||grip==='LEFT'?'请连接右手柄。':a.dirty==='1'?'有游戏写回，请先保存或导出。':
   !window.crypto?.subtle?'当前环境不支持 Web Crypto。':!retail?'请选择本机的 160 字节密钥。':
   !source?'请从本地卡库载入一张备份。':a.poll==='1'||a.held==='1'||a.tap==='1'?'请先移开卡片并退出扫描。':''
- const phase=stopping?'正在停止':run?.ready?'预备就绪':busy?'正在预载':''
+ const phase=stopping?'正在停止':run?.resting?'换卡中':run?.ready?'预备就绪':busy?'正在预载':''
  $('runBadge').hidden=!busy
  $('runBadge').disabled=stopping
  txt('runBadge',phase+(run?.gen>0?' '+run.gen:'')+' · 停止')
- $('runBadge').classList.toggle('armed',!!run?.ready)
+ $('runBadge').classList.toggle('armed',!!run?.ready&&!run.resting)
  $('runStart').disabled=busy||cardBusy||!!reason
  $('runStop').disabled=!busy||stopping
  $('keyPick').disabled=busy
@@ -994,7 +1275,7 @@ function runUI(){
  txt('keyPick',retail?'更换密钥':'导入密钥')
  txt('runHint',busy?phase+' · 已完成 '+Math.max(0,run?.gen||0)+' 次读卡。可切回手柄总览，用游戏按键触发扫描。':
   runNote||reason||'校验备份后生成临时副本。每次完整读取并停扫后自动换 UID。')
- $('amiEmpty').disabled=busy
+ $('amiEmpty').disabled=busy||!cards.size
 }
 function forgetKey(){
  retail?.fill(0);retail=null;runNote='';runUI()
@@ -1031,6 +1312,7 @@ async function stopRun(message='已停止并移开。最后一份副本仍在板
  finally{stopping=false;cardPaint()}
 }
 function nfcEvent(line){
+ trackRead(line)
  const [,event,,gen]=line.split(' ')
  if(!run){if(event==='EXPIRED'||event==='OFFLINE')send('AMI');return}
  if(event==='READY'&&/^\d+$/.test(gen))refill(run,+gen)
@@ -1052,7 +1334,12 @@ async function stage(job,gen){
 }
 async function refill(job,gen){
  if(job!==run||job.gen>=gen)return
- job.gen=gen;job.ready=false;runUI()
+ job.gen=gen;job.ready=false;job.resting=gen>0
+ // Display only. Firmware owns both rotation and the tag removal interval.
+ if(job.resting)setTimeout(()=>{
+  if(run===job&&job.gen===gen){job.resting=false;runUI()}
+ },1250)
+ runUI()
  try{
   await stage(job,gen)
   if(job===run&&job.gen===gen){job.ready=true;cardPaint()}
@@ -1109,16 +1396,18 @@ async function importCards(input){
   }catch{skipped++}
  }
  $('amiSearch').value=''
- txt('amiNote','已导入 '+accepted+' 张，跳过 '+skipped+' 个重复或无效文件。刷新后列表清空。')
+ txt('amiNote','已导入 '+accepted+' 张，跳过 '+skipped+' 个重复或无效文件。'+($('rememberCards').checked?'已开启本地记忆。':'刷新后列表清空。'))
+ saveCards()
  cardList();cardPaint()
 }
 function cardList(){
  const q=$('amiSearch').value.trim().toLowerCase(),box=$('amiList')
  box.replaceChildren()
  txt('amiCount',cards.size)
- $('amiEmpty').disabled=!cards.size
+ $('amiEmpty').disabled=running()||!cards.size
  cardListHash=cardState?.hash||''
  for(const [hash,item] of cards){
+  if(onlyFavorites&&!item.star)continue
   if(q&&!(item.name+' '+item.id).toLowerCase().includes(q))continue
   const row=document.createElement('div'),same=hash===cardListHash
   row.className='amiRow'+(same?' selected':'')
@@ -1126,13 +1415,15 @@ function cardList(){
   if(item.url){pic.alt='';pic.loading='lazy';pic.src=item.url}
   else{pic.className='amiThumb';pic.innerHTML=icon('ami')}
   const name=document.createElement('div'),id=document.createElement('small')
-  name.className='grow';name.textContent=item.name;id.textContent=item.id;name.append(id)
+  name.className='grow';name.textContent=(item.star?'★ ':'')+item.name;id.textContent=item.id;name.append(id)
+  const edit=document.createElement('button')
+  edit.className='plain';edit.textContent='编辑';edit.onclick=()=>editCard(item)
   const button=document.createElement('button')
   button.textContent=same?'已载入':'载入'
   button.disabled=same||!online||!cardState||cardBusy||running()
   button.dataset.hash=hash
   button.onclick=()=>cardOverwrite(()=>cardAction('USE',item))
-  row.append(pic,name,button);box.append(row)
+  row.append(pic,name,edit,button);box.append(row)
  }
  if(!box.childElementCount){
   const empty=document.createElement('div');empty.className='amiBlank'
@@ -1150,7 +1441,7 @@ function cardPaint(){
  runUI()
  const locked=cardBusy||running()||!active
  if(cardListHash!==(a?.hash||''))cardList()
- for(const b of all('#amiList button'))b.disabled=!a||cardBusy||running()||b.dataset.hash===a.hash
+ for(const b of all('#amiList button[data-hash]'))b.disabled=!a||cardBusy||running()||b.dataset.hash===a.hash
  $('amiState').classList.toggle('live',!!can)
  txt('amiState',!online?'串口未连接':!a?'等待固件响应':!ready.R?'右手柄未就绪':a.poll==='1'?'游戏正在扫描':'右手柄在线')
  txt('amiName',current?current.name:active?'已载入卡片':'尚未载入')
@@ -1237,17 +1528,31 @@ for(const key of ['amiFiles','amiFolder']){
  $(key).onchange=()=>importCards($(key))
 }
 $('amiSearch').oninput=cardList
-$('amiEmpty').onclick=()=>confirmAction('清空本地列表','原始文件和板上卡片都会保留。',()=>{
+$('amiEmpty').onclick=()=>confirmAction('清空本地列表','浏览器记住的卡片也会清空。原始文件和板上卡片都会保留。',()=>{
  for(const item of cards.values())if(item.url)URL.revokeObjectURL(item.url)
- original=null;cards.clear();txt('amiNote','已清空本地列表');cardList();cardPaint()
+ original=null;cards.clear();saveCards();txt('amiNote','已清空本地列表');cardList();cardPaint()
 })
 $('amiSave').onclick=()=>confirmAction('保存开机卡片','将当前副本写入开发板并替换之前保存的卡片。',()=>cardAction('SAVE'))
 $('amiClear').onclick=()=>confirmAction('清除板上卡片','清除内存副本及开机卡片，未保存的游戏写回将丢失。原始文件和本地列表保留。',()=>cardAction('CLEAR'))
 for(const [id,action] of Object.entries({amiTap:'TAP',amiHold:'HOLD',amiLift:'LIFT',amiExport:'GET'}))$(id).onclick=()=>cardAction(action)
-cardList()
+restoreCards();cardList()
 setInterval(()=>{if(online&&page==='ami'&&!cardBusy&&!run&&!document.hidden)send('AMI')},800)
 
 function parse(l){
+ if(/^PROFILE mode=\d+ mg=\d+ gg=\d+ gain=\d+ flags=\d+ bind=[a-f0-9]{64}$/i.test(l)){
+  const a=fields(l)
+  bootProfile={mode:+a.mode,mg:+a.mg,gg:+a.gg,gain:+a.gain,flags:+a.flags,bind:a.bind.match(/../g).map(x=>parseInt(x,16))}
+  profileUI();return
+ }
+ if(l.startsWith('HOST_ERR ')){
+  toast(({ONLINE:'已有手柄连接',UNPAIRED:'请先配对所选手柄',PAUSE:'请先暂停并等待手柄断开',STORAGE:'清除未完成，请检查板上存储',BUSY:'设备忙，请稍后重试'})[l.split(' ')[1]]||'主机操作失败')
+  return
+ }
+ if(l.startsWith('HOST ')){
+  const prev=host;host=fields(l)
+  if(prev?.bonds!=='0'&&prev?.bonds&&host.bonds==='0'&&host.paused==='1')toast('已清除板端主机配对')
+  hostUI();return
+ }
  if(l.startsWith('NFC ')){nfcEvent(l);return}
  if(l.startsWith('SHELL')){shellParse(l);return}
  if(l.startsWith('AMI ')){cardParse(l);return}
@@ -1372,6 +1677,7 @@ async function readLoop(r){
 async function closePort(reason='已断开串口。蓝牙直连仍可独立工作。'){
  if(closing)return
  const wasRunning=running()
+ cancelHome();host=null;bootProfile=null;selectedProfile='';resetReadStats()
  closing=true;stopPC();queue=[];enable();cardWait?.done('AMI ERR CLOSE');cardState=null
  releaseRun('');original=null;stopping=false
  if(wasRunning&&writer){try{await writer.write(new TextEncoder().encode('AMI STOP\n'))}catch{}}

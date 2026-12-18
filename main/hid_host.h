@@ -15,7 +15,8 @@ typedef struct {
 typedef struct {
     uint16_t h,start,end,map;
     bool busy,secured,ready;
-    int64_t deadline;
+    int64_t deadline,battery_at;
+    uint8_t battery_plus_one;
     unsigned packets,invalid;
     uint8_t count,cur,nrep,nsub;
     endpoint_t in[MAX_IN];
@@ -69,8 +70,8 @@ static int periph_event(struct ble_gap_event *e,void *arg);
 static void report_status(void){
     for(int i=0;i<2;i++){
         peripheral_t *d=dev+i;link_t *l=&d->link;
-        printf("HID-%c saved=%d conn=%d enc=%d ready=%d sub=%d rx=%u bad=%u muted=%d gain=%d busy=%d\n",
-            d->role,d->saved,l->h!=NO_LINK,l->secured,l->ready,l->nsub,l->packets,l->invalid,muted,gain,l->busy);
+        printf("HID-%c saved=%d conn=%d enc=%d ready=%d sub=%d rx=%u bad=%u muted=%d gain=%d busy=%d battery=%d\n",
+            d->role,d->saved,l->h!=NO_LINK,l->secured,l->ready,l->nsub,l->packets,l->invalid,muted,gain,l->busy,(int)l->battery_plus_one-1);
     }
 }
 static int bound(int v){return v>1350?1350:v< -1350?-1350:v;}
@@ -486,6 +487,17 @@ static bool hid_line(const char *s){
     }
     return false;
 }
+// Optional standard Battery Level characteristic. Do not block HID setup or
+// derive a percentage from radio signal strength / proprietary input bytes.
+static int battery_cb(uint16_t h,const struct ble_gatt_error *e,struct ble_gatt_attr *at,void *arg){
+    link_t *l=arg;
+    if(l->h==h && l->ready && !e->status && at && OS_MBUF_PKTLEN(at->om)==1){
+        uint8_t value;
+        if(!os_mbuf_copydata(at->om,0,1,&value) && value<=100)
+            l->battery_plus_one=value+1;
+    }
+    return 0;
+}
 static void hid_poll(int64_t now){
     if(waiting && now>=resume_at){
         peripheral_t *d=waiting;waiting=NULL;
@@ -494,6 +506,11 @@ static void hid_poll(int64_t now){
     bool missing=false;
     for(int i=0;i<2;i++){
         peripheral_t *d=&dev[i];link_t *l=&d->link;
+        if(l->ready && now>=l->battery_at){
+            l->battery_plus_one=0;
+            int rc=ble_gattc_read_by_uuid(l->h,1,0xffff,BLE_UUID16_DECLARE(0x2a19),battery_cb,l);
+            l->battery_at=now+(rc?10000000:60000000);
+        }
         if(l->busy && now>l->deadline){
             if(l->h==NO_LINK)ble_gap_conn_cancel();
             failed(d,"timeout",-1);

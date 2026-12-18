@@ -2,32 +2,33 @@
 
 **用一块 ESP32 模拟 Joy-Con 2，让键盘和鼠标控制 Nintendo Switch 2。**
 
-[下载固件](#固件下载) · [快速开始](#快速开始) · [使用指南](docs/GUIDE.md) · [v1.6 正式版](https://github.com/easyworld/TwinJoy/releases/tag/v1.6)
+[下载固件](#固件下载) · [快速开始](#快速开始) · [使用指南](docs/GUIDE.md) · [v1.7 正式版](https://github.com/easyworld/TwinJoy/releases/tag/v1.7)
 
 把低功耗蓝牙（BLE）键鼠直接配对到开发板，配置完成后就能脱离电脑使用。也可以用浏览器转发电脑上的键鼠输入。两种方式可以混用，比如用笔记本键盘控制移动，用直连开发板的鼠标控制视角。
 
 ![TwinJoy 网页控制台，左侧显示双手柄和实时按键，右侧可切换鼠标模式并调整灵敏度](docs/images/preview.png)
 
 - **三种握法**　默认左右手柄合用，也可单独横握左手柄或右手柄。开发板记住选择，连接就绪后自动组合并确认。
+- **[唤醒与回连](docs/GUIDE.md#主机连接)**　用网页唤醒已配对的休眠主机，查看左右手柄状态，随时暂停或恢复自动回连。
 - **三种鼠标模式**　用鼠标控制右摇杆，在 HOME 菜单和支持鼠标的游戏中移动原生光标，或在体感游戏中模拟右手柄的陀螺仪。
 - **amiibo 模拟**　导入自己的备份，通过右手柄刷卡。支持单次刷卡、持续贴卡和随机 UID 连刷，可将常用的一张保存到板上。
 - **交互式手柄**　在网页上点击按键、拖动摇杆，查看实时输入。左手柄支持截图，两侧的 SL 和 SR 都能独立改键。
 - **[外观与握把](docs/GUIDE.md#外观与握把)**　分别设置左右手柄的外壳、按键、滑轨和摇杆颜色。开启模拟充电握把后，还能使用 GL 和 GR 背键。
-- **按游戏保存配置**　在浏览器里保存多套键位和灵敏度方案。将常用的直连配置写入开发板，通电后自动生效。
+- **按游戏保存配置**　在浏览器里切换多套键位和灵敏度方案，导出 JSON 在设备间迁移。可将一套常用的直连配置设为开机默认值。
 
 ## 固件下载
 
 TwinJoy 稳定支持 **ESP32-C3、ESP32-S3 和 ESP32-C6**，三款芯片都已通过 Switch 2 实机验证。
 
-从下表下载对应型号的固件，再下载三款芯片共用的[网页控制台（controller.html）](https://github.com/easyworld/TwinJoy/releases/download/v1.6/controller.html)。无需编译或部署服务器。
+从下表下载对应型号的固件，再下载三款芯片共用的[网页控制台（controller.html）](https://github.com/easyworld/TwinJoy/releases/download/v1.7/controller.html)。无需编译或部署服务器。
 
 | 开发板芯片 | 连接电脑的接口 | 固件下载 |
 | --- | --- | --- |
-| ESP32-C3 | 原生 USB Serial/JTAG | [twinjoy-esp32c3-full.bin](https://github.com/easyworld/TwinJoy/releases/download/v1.6/twinjoy-esp32c3-full.bin) |
-| ESP32-S3 | 原生 USB Serial/JTAG | [twinjoy-esp32s3-full.bin](https://github.com/easyworld/TwinJoy/releases/download/v1.6/twinjoy-esp32s3-full.bin) |
-| ESP32-C6 | CH343 转 UART0 或原生 USB Serial/JTAG | [twinjoy-esp32c6-full.bin](https://github.com/easyworld/TwinJoy/releases/download/v1.6/twinjoy-esp32c6-full.bin) |
+| ESP32-C3 | 原生 USB Serial/JTAG | [twinjoy-esp32c3-full.bin](https://github.com/easyworld/TwinJoy/releases/download/v1.7/twinjoy-esp32c3-full.bin) |
+| ESP32-S3 | 原生 USB Serial/JTAG | [twinjoy-esp32s3-full.bin](https://github.com/easyworld/TwinJoy/releases/download/v1.7/twinjoy-esp32s3-full.bin) |
+| ESP32-C6 | CH343 转 UART0 或原生 USB Serial/JTAG | [twinjoy-esp32c6-full.bin](https://github.com/easyworld/TwinJoy/releases/download/v1.7/twinjoy-esp32c6-full.bin) |
 
-[固件 SHA-256 校验值](firmware/SHA256SUMS.txt) · [打包下载源码、固件和控制台](https://github.com/easyworld/TwinJoy/releases/download/v1.6/TwinJoy-v1.6.zip)
+[固件 SHA-256 校验值](firmware/SHA256SUMS.txt) · [打包下载源码、固件和控制台](https://github.com/easyworld/TwinJoy/releases/download/v1.7/TwinJoy-v1.7.zip)
 
 ## 快速开始
 
@@ -52,7 +53,7 @@ TwinJoy 稳定支持 **ESP32-C3、ESP32-S3 和 ESP32-C6**，三款芯片都已�
 
 ## 文档与贡献
 
-- [使用指南](docs/GUIDE.md) · [默认键位](docs/GUIDE.md#默认键位) · [鼠标模式](docs/GUIDE.md#鼠标模式) · [常见问题](docs/GUIDE.md#常见问题)
+- [使用指南](docs/GUIDE.md) · [配置方案](docs/GUIDE.md#配置方案) · [默认键位](docs/GUIDE.md#默认键位) · [鼠标模式](docs/GUIDE.md#鼠标模式) · [常见问题](docs/GUIDE.md#常见问题)
 - [从源码构建](docs/BUILD.md) · [串口协议](SERIAL.md) · [测试与验收](TESTING.md) · [更新日志](CHANGELOG.md)
 
 欢迎[提交问题](https://github.com/easyworld/TwinJoy/issues)或发起 Pull Request。反馈问题时请附上开发板型号、固件版本、输入方式和复现步骤。分享日志前请移除配对码、设备地址和卡片数据。请勿提交密钥或个人备份。

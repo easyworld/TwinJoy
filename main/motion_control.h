@@ -3,6 +3,23 @@
 typedef struct {
     uint16_t version,mode,mgain,ggain,sensitivity,flags;
 } motion_settings_t;
+// Capture the one persisted boot profile, distinct from live adjustments.
+static motion_settings_t startup;
+static uint8_t startup_binds[INPUTS];
+static motion_settings_t motion_current(void){
+    return (motion_settings_t){1,mode,mouse_gain,jm_gain,gain,
+        accel_on|(invert_x<<1)|(invert_y<<2)|(swap_mouse<<3)};
+}
+static void profile_capture(void){
+    startup=motion_current();
+    memcpy(startup_binds,binds,sizeof binds);
+}
+static void profile_status(void){
+    char hex[2*INPUTS+1];
+    for(unsigned i=0;i<INPUTS;i++)snprintf(hex+2*i,3,"%02x",startup_binds[i]);
+    printf("PROFILE mode=%u mg=%u gg=%u gain=%u flags=%u bind=%s\n",
+        startup.mode,startup.mgain,startup.ggain,startup.sensitivity,startup.flags,hex);
+}
 static void motion_status(void){
     printf("MOTION mode=%d mouse=%u gyro=%d accel=%d ix=%d iy=%d swap=%d moves=%u pointer=%u desk=%u rotation=%u x=%d y=%d vx=%d vy=%d\n",
         mode,mouse_gain,jm_gain,accel_on,invert_x,invert_y,swap_mouse,
@@ -40,10 +57,12 @@ static void motion_load(void){
         invert_y=cfg.flags&4;swap_mouse=cfg.flags&8;
     }
     motion_reset();
+    profile_capture();
 }
 static bool motion_line(const char *line){
     int m,x,y;
-    if(!strcmp(line,"MOTION"))motion_status();
+    if(!strcmp(line,"PROFILE"))profile_status();
+    else if(!strcmp(line,"MOTION"))motion_status();
     else if(!strcmp(line,"CENTER"))motion_set(mode);
     else if(sscanf(line,"MODE %2d",&m)==1 && m>=0&&m<=2)motion_set(m);
     else if(sscanf(line,"MOVE %6d %6d",&x,&y)==2){
@@ -54,11 +73,11 @@ static bool motion_line(const char *line){
         mouse_gain=x;jm_gain=y;accel_on=m&1;invert_x=m&2;invert_y=m&4;swap_mouse=m&8;
         motion_status();
     }else if(!strcmp(line,"SAVE")){
-        motion_settings_t cfg={1,mode,mouse_gain,jm_gain,gain,
-            accel_on|(invert_x<<1)|(invert_y<<2)|(swap_mouse<<3)};
+        motion_settings_t cfg=motion_current();
         esp_err_t rc=nvs_set_blob(nv,"motion",&cfg,sizeof cfg);
         if(!rc)rc=nvs_set_blob(nv,"twinbind15",binds,sizeof binds);
         if(!rc)rc=nvs_commit(nv);
+        if(!rc){profile_capture();profile_status();}
         printf("MOTION_SAVE %s\n",esp_err_to_name(rc));
     }else return false;
     return true;
