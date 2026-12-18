@@ -429,4 +429,32 @@ with sync_playwright() as w:
  assert not t.locator('[data-key="23"],[data-key="24"]').count()
  assert not errors
  print('PASS v1.5 appearance, input validation, save/retry, capture, GL/GR and single mode')
+ # Synthetic keys and payload, independent of the user's files.
+ assert do("""async()=>{
+  const k=crypto.getRandomValues(new Uint8Array(160))
+  k[16]=k[96]=k[31]=k[111]=0
+  const d=new Uint8Array(520)
+  d.set([241,16,255,238],4);d[40]=165;d[172]=37
+  const a=await tokenCrypto.next(k,d,new Uint8Array(540))
+  const plain=await tokenCrypto.open(k,a)
+  const b=await tokenCrypto.next(k,plain,a)
+  if(!cardBytes(a)||!cardBytes(b)||a.slice(0,8).every((v,i)=>b[i]===v)||
+     (await tokenCrypto.open(k,b))[172]!==37)return false
+  b[170]^=1
+  try{await tokenCrypto.open(k,b);return false}catch{}
+  retail=k;return true
+ }""")
+ top=t.locator('#hero').bounding_box()['y']
+ do("run={gen:2,ready:true};cardPaint()")
+ assert t.is_visible('#runBadge') and t.locator('#hero').bounding_box()['y']==top
+ for width in (320,390,768,1040,1041,1366):
+  t.set_viewport_size({'width':width,'height':800})
+  assert do("""()=>{const e=$('runBadge'),r=e.getBoundingClientRect()
+   return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===e &&
+    document.documentElement.scrollWidth<=innerWidth}"""),width
+ do("nfcEvent('NFC WRITE 9 2 2777')")
+ assert do("!run&&runNote.includes('写回')")
+ do("forgetKey()")
+ assert do("!retail") and not errors
+ print('PASS v1.6 synthetic UID roundtrip, tamper detection, global stop layout and write pause')
  b.close()

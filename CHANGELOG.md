@@ -2,6 +2,12 @@
 
 [项目首页](README.md) · [所有版本](https://github.com/easyworld/TwinJoy/releases)
 
+## [v1.6](https://github.com/easyworld/TwinJoy/releases/tag/v1.6) · 2026-12-18
+
+- 新增 [amiibo 单卡连刷](docs/GUIDE.md#单卡连刷)。网页在本地校验备份、生成随机 UID 副本并预载，切回手柄总览后仍能操作，任意页面都可停止。
+- 固件在完整读卡且主机停扫后才换卡。遇到写入、断连、心跳超时或预载缺失时停止。保留普通刷卡与持续贴卡的原有时序。
+- 增加 [NFC 会话事件](SERIAL.md#单卡连刷与事件)，分别记录发现、读取、停扫、换卡和预载。
+
 ## [v1.5](https://github.com/easyworld/TwinJoy/releases/tag/v1.5) · 2026-12-18
 
 - 左手柄新增截图键，默认快捷键为 `P`。双手柄可开启模拟充电握把，使用 GL 和 GR 背键，默认对应 `N` 和 `M`。

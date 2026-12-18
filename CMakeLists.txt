@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 idf_build_set_property(MINIMAL_BUILD ON)
-set(PROJECT_VER "v1.5")
+set(PROJECT_VER "v1.6")
 project(twinjoy_${IDF_TARGET})
 
 if(CONFIG_IDF_TARGET_ESP32C6)

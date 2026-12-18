@@ -5,12 +5,12 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <string.h>
-enum { AMI_SIZE=540, AMI_BLOCK=32, AMI_PIECE=69 };
+enum { AMI_SIZE=540, AMI_BLOCK=32, AMI_PIECE=69, AMI_FAST_DETECT=20, AMI_FAST_READ=20 };
 typedef struct {
-    bool polling, present, tap, held, counted;
+    bool polling, present, tap, held, counted, accepted;
     uint8_t state, status;
     int64_t tag_at, read_at, write_at, empty_at, deadline;
-    unsigned result_len, write_len;
+    unsigned result_len, write_len, delivered;
     uint8_t result[60+AMI_SIZE], write[600];
 } ami_scan_t;
 typedef struct {
@@ -18,6 +18,10 @@ typedef struct {
     bool loaded, saved, modified, uploading;
     unsigned received, reads, writes;
     uint32_t expected;
+    // Only the BLE host task mutates these fields. No flash writes on rotation.
+    bool running, queued, write_seen, fast_hold;
+    unsigned generation, session;
+    int64_t lease;
     ami_scan_t scan;
 } ami_t;
 
@@ -39,6 +43,7 @@ static void ami_reset(ami_t *a){
 }
 static void ami_trigger(ami_t *a,bool hold,int64_t now){
     ami_scan_t *s=&a->scan;
+    a->fast_hold=false;
     s->held=hold;
     s->tap=!hold;
     if(s->polling && !s->state && !s->tag_at){
@@ -48,8 +53,10 @@ static void ami_trigger(ami_t *a,bool hold,int64_t now){
 }
 static void ami_lift(ami_t *a){
     ami_scan_t *s=&a->scan;
+    a->fast_hold=false;
     s->held=s->tap=false;
-    if(s->polling && !s->state){
+    if(s->polling && !s->result_len && !s->write_len && !s->write_at){
+        s->state=0;
         s->tag_at=0;
         s->present=false;
         s->status=1;
@@ -91,7 +98,7 @@ static bool ami_build(ami_t *a,const uint8_t *p,unsigned n){
         used+=size;
     }
     s->result_len=used;
-    s->counted=false;
+    s->delivered=0;s->counted=s->accepted=false;
     return true;
 }
 // Validate every block before modifying RAM. The user explicitly saves or exports.
@@ -119,6 +126,7 @@ static int ami_command(ami_t *a,uint8_t sub,const uint8_t *p,unsigned n,uint8_t 
     ami_scan_t *s=&a->scan;
     switch(sub){
     case 3:{
+        a->session++;
         bool held=s->held,tap=s->tap;
         unsigned window=n>=3?p[1]+256u*p[2]:0;
         ami_reset(a);
@@ -127,7 +135,7 @@ static int ami_command(ami_t *a,uint8_t sub,const uint8_t *p,unsigned n,uint8_t 
         s->deadline=window?now+window:0;
         s->present=a->loaded && (held||tap);
         s->status=s->present?9:1;
-        if(s->present)s->tag_at=now+300;
+        if(s->present)s->tag_at=now+((a->running || a->fast_hold)?AMI_FAST_DETECT:300);
         else s->empty_at=s->deadline;
         return 0;
     }
@@ -145,7 +153,7 @@ static int ami_command(ami_t *a,uint8_t sub,const uint8_t *p,unsigned n,uint8_t 
         return 61;
     case 6:
         if(!s->present || !a->loaded || !ami_build(a,p,n))break;
-        s->tag_at=0;s->read_at=now+200;
+        s->tag_at=0;s->read_at=now+((a->running || a->fast_hold)?AMI_FAST_READ:200);
         return 0;
     case 0x15:{
         if(n<2 || !s->result_len)break;
@@ -156,13 +164,16 @@ static int ami_command(ami_t *a,uint8_t sub,const uint8_t *p,unsigned n,uint8_t 
         v[0]=off+len==s->result_len;
         v[1]=len;
         memcpy(v+3,s->result+off,len);
-        if(v[0] && !s->counted){
+        // A last-block request alone is not evidence of a complete transfer.
+        if(off<=s->delivered && off+len>s->delivered)s->delivered=off+len;
+        if(v[0] && s->delivered==s->result_len && !s->counted){
             s->counted=true;s->tap=false;
             a->reads++;
         }
         return 3+AMI_PIECE;
     }
     case 0x14:{
+        a->write_seen=true;
         if(!a->loaded || !s->present || n<4)break;
         unsigned off=p[0]+256u*p[1],len=p[2]+256u*p[3];
         if(!off)s->write_len=0;

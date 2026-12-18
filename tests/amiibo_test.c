@@ -40,7 +40,7 @@ static int request(unsigned sub,const uint8_t *data,unsigned n){
     memset(response,0,sizeof response);
     return ami_command(&ami,sub,data,n,response,now);
 }
-static void transfer(uint32_t sum){
+static void upload(uint32_t sum){
     char line[90];
     snprintf(line,sizeof line," BEGIN %08lx",(unsigned long)sum);
     ami_line(line);
@@ -50,7 +50,28 @@ static void transfer(uint32_t sum){
             j+=snprintf(line+j,sizeof line-j,"%02x",tag[k]);
         ami_line(line);
     }
+}
+static void transfer(uint32_t sum){
+    upload(sum);
     ami_line(" USE");
+}
+static void next_uid(void){
+    tag[1]++;
+    tag[3]=0x88^tag[0]^tag[1]^tag[2];
+    upload(ami_hash(tag));
+}
+static void sent(uint8_t sub,const uint8_t *p,unsigned n){
+    request(sub,p,n);
+    ami_sent(sub,response,now);
+}
+static void finish_read(void){
+    now+=25;
+    ami_tick(&ami,now);
+    for(unsigned i=0;i<600;i+=69){
+        uint8_t off[]={i,i>>8};
+        sent(0x15,off,2);
+    }
+    assert(ami.scan.counted);
 }
 int main(void){
     ami_load();
@@ -117,5 +138,39 @@ int main(void){
     ami_line(" LIFT");assert(!ami.scan.held && !ami.scan.present);
     ami_reset(&ami);ami_line(" CLEAR");ami_load();
     assert(!ami.loaded && !stored);
-    puts("PASS amiibo upload, NFC polling, read, write, persistence and clear");
+    transfer(ami_hash(tag));
+    upload(ami_hash(tag));ami_line(" RUN");assert(!ami.running);
+    next_uid();ami_line(" RUN");assert(ami.running && ami.scan.held);
+    next_uid();ami_line(" PREP 9");assert(!ami.queued);
+    ami_line(" PREP 0");assert(ami.queued);
+    ami_line(" BEGIN 00000000");assert(ami.queued && !ami.uploading);
+    sent(3,window,3);sent(4,NULL,0);assert(!ami.generation && ami.queued);
+    sent(3,window,3);
+    assert(ami_tick(&ami,now+AMI_FAST_DETECT-1)==0 && ami_tick(&ami,now+AMI_FAST_DETECT)==1);
+    now+=AMI_FAST_DETECT;read[12]=134;
+    sent(6,read,sizeof read);
+    uint8_t last[]={0x28,2};
+    sent(0x15,last,2);assert(!ami.scan.counted);
+    finish_read();
+    sent(0x15,last,2);
+    assert(!ami.generation && ami.data[1]!=tag[1]);
+    request(4,NULL,0);assert(!ami.generation);
+    ami_sent(4,response,now);
+    assert(ami.generation==1 && ami.scan.held && ami.running && !ami.queued);
+    assert(!memcmp(ami.data,tag,540) && !stored);
+    sent(4,NULL,0);assert(ami.generation==1);
+    next_uid();ami_line(" PREP 1");sent(3,window,3);sent(6,read,sizeof read);
+    ami_line(" STOP");assert(!ami.running && !ami.queued && !ami.scan.held);
+    finish_read();sent(4,NULL,0);assert(ami.generation==1 && ami.data[1]!=tag[1]);
+    next_uid();ami_line(" RUN");sent(3,window,3);sent(6,read,sizeof read);
+    finish_read();sent(4,NULL,0);assert(!ami.running && !ami.scan.held);
+    next_uid();ami_line(" RUN");now+=3500;ami_line(" KEEP");ami_watch(now+900);
+    assert(ami.running);ami_watch(now+4001);assert(!ami.running && !ami.scan.held);
+    next_uid();ami_line(" RUN");next_uid();ami_line(" PREP 0");sent(3,window,3);
+    w[7]=ami.data[1];
+    sent(0x14,w,32);assert(!ami.running && !ami.queued && ami.scan.write_len);
+    sent(8,NULL,0);assert(ami.modified && ami.writes==2);
+    ami_tick(&ami,now+300);sent(4,NULL,0);
+    next_uid();ami_line(" RUN");assert(!ami.running && ami.modified);
+    puts("PASS amiibo transfer, partial read, stop, generation, heartbeat, queue and write guard");
 }

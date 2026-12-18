@@ -297,6 +297,7 @@ static void command(side_t *j,const uint8_t *d,int size){
     default: break;
     }
     int rc=send_packet(j,rsp,b,len+8);
+    if(!rc && nfc>=0)ami_sent(s,v,esp_timer_get_time()/1000);
     if(rc==BLE_HS_ENOMEM && !j->retry_len){j->retry_len=len+8;memcpy(j->retry,b,j->retry_len);}
     printf("%s CMD %02x/%02x in=%d out=%u rc=%d\n",j->name,c,s,n,len,rc);
 }
@@ -370,7 +371,11 @@ static int gap(struct ble_gap_event *e,void *arg){
         j->grip_after=0;j->setup_query=false;
         if(!ONLINE(&pad[0]) && !ONLINE(&pad[1]))setup_used=false;
         if(grip.attempt)cancel_grip();
-        if(!j->left){motion_reset();ami_reset(&ami);}
+        if(!j->left){
+            motion_reset();
+            if(ami.running)ami_stop("OFFLINE",esp_timer_get_time()/1000);
+            ami_reset(&ami);
+        }
         j->streaming=j->have_key=j->encrypted=j->pending=j->subscribed=false;j->retry_len=0;j->skipped=0;
         memset(j->candidate,0,sizeof j->candidate);
         j->keys=j->dx=j->dy=0;
@@ -545,7 +550,10 @@ static void serial_line(const char *line){
 }
 static void service_side(side_t *j,int64_t now){
     if(now>=j->release_us) j->keys=j->dx=j->dy=0;
-    if(j->retry_len && !send_packet(j,rsp,j->retry,j->retry_len))j->retry_len=0;
+    if(j->retry_len && !send_packet(j,rsp,j->retry,j->retry_len)){
+        if(!j->left && j->retry[0]==1)ami_sent(j->retry[3],j->retry+8,now/1000);
+        j->retry_len=0;
+    }
     if(j->streaming && j->encrypted && now>=j->next_us && !j->retry_len){
         if(!report_room()){
             j->skipped++;
@@ -571,10 +579,13 @@ static void service_side(side_t *j,int64_t now){
         if(j->left||mode==MODE_STICK){
             memset(r+9,0,4);r[13]=0xff;if(!j->left)r[14]=0;
         }else motion_report(r,now);
+        uint8_t prev_nfc=ami.scan.state;
         if(!j->left)r[14]=ami_tick(&ami,now/1000);
         int rc=send_packet(j,hid,r,sizeof r);
         if(rc){if(!j->dropped++) printf("REPORT rc=%d\n",rc);}else{
             j->reports++;
+            if(!j->left && r[14]!=prev_nfc && r[14]==1 && ami.scan.present)
+                ami_event("FOUND",now/1000);
             if(j->setup_query && j->shell_wait)j->shell_wait--;
             if(grip_active(&grip))grip_submitted(&grip,j->left,mask,now);
         }
@@ -609,6 +620,7 @@ static void input_tick(struct ble_npl_event *ev){
 #endif
     int64_t now=esp_timer_get_time();
 
+    ami_watch(now/1000);
     hid_poll(now);
     service_grip(now);
     static unsigned first;

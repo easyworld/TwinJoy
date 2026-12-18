@@ -142,12 +142,20 @@ dialog{width:min(480px,95%);color:inherit;border:1px solid #414956;padding:24px;
 @media(max-width:1140px){#appearance .cols{grid-template-columns:1fr}}
 @media(min-width:500px) and (max-width:810px){aside nav{grid-template-columns:repeat(4,1fr)}}
 @media(max-width:499px){aside nav{grid-template-columns:repeat(2,1fr)}.palette input[type=color]{width:36px}#appearance .palette{gap:8px;grid-template-columns:20% 1fr}}
+@media(min-width:1041px){body:has(#runBadge:not([hidden])) .brand{visibility:hidden}}
+#runBadge{position:fixed;z-index:6;top:18px;left:12px;width:170px;background:#35301d;border:1px solid #74603c;color:#ffe2a5;font-size:13px}
+#runBadge.armed{background:#10382f;border-color:#347962;color:#91f5cd}
+#runBox{border-top:1px solid var(--line);padding-top:14px;gap:10px}
+#runHint{min-height:3em;color:var(--mut);font-size:13px}
+@media(min-width:1041px) and (max-width:1190px){#runBadge{left:6px;width:144px;padding-inline:3px}}
+@media(max-width:1040px){body:has(#runBadge:not([hidden])) #toast{bottom:70px}#runBadge{top:auto;left:auto;right:14px;bottom:12px;box-shadow:0 3px 18px #0008}main{padding-bottom:62px}}
 </style></head><body>
 <aside>
 <div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><g transform="skewX(-10) translate(3 0)"><path fill="#68d9ff" fill-rule="evenodd" d="M16 3H11Q2 3 2 13V32H16ZM11.8 11a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/><path fill="#ff8062" fill-rule="evenodd" d="M20 33h5q9 0 9-10V4H20ZM30 25a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></g></svg>TwinJoy</div>
 <nav id="nav"></nav>
 <footer>手柄控制台<br><span id="version">等待连接设备</span><br><a href="https://github.com/desktopsetup/XD2Joy" target="_blank" rel="noopener">基于 XD2Joy ↗</a></footer>
 </aside>
+<button id="runBadge" hidden aria-label="停止 amiibo 连刷"></button>
 <main>
 <div id="top"><div class="split"><div class="row" id="states"><span id="usb">串口未连接</span><span id="left">左手柄</span><span id="right">右手柄</span><span id="mouse">蓝牙鼠标</span><span id="keyboard">蓝牙键盘</span></div><button class="primary" id="open"></button></div></div>
 <div class="wrap">
@@ -219,6 +227,13 @@ dialog{width:min(480px,95%);color:inherit;border:1px solid #414956;padding:24px;
    </div>
    <div class="row tight"><button id="amiTap" class="primary grow">刷一次 · F10</button><button id="amiHold">持续贴卡</button><button id="amiLift">移开</button></div>
    <div id="amiHint" role="status"></div>
+   <div class="stack" id="runBox">
+    <div class="split"><h3>单卡连刷 · 随机 UID</h3><div class="row tight"><button class="plain" id="keyPick">导入密钥</button><button class="plain" id="keyForget">忘记</button></div></div>
+    <input hidden type="file" id="keyFile" accept=".bin">
+    <p>使用自己的备份。密钥仅在当前页面内存中使用。保持串口连接，游戏写回时自动停止。</p>
+    <div class="row tight"><button class="primary grow" id="runStart" disabled>开始连刷</button><button id="runStop" disabled>停止并移开</button></div>
+    <div id="runHint" role="status"></div>
+   </div>
    <div class="split"><small id="amiStats"></small><small id="amiMemory"></small></div>
    <div class="row tight"><button id="amiSave" data-icon="save">保存卡片</button><button id="amiExport">导出副本</button><button id="amiClear" class="danger">清除板上卡片</button></div>
    <p>保存后，开发板重启会载入这张卡。游戏写回只更新内存副本，切卡或断电前请保存或导出。</p>
@@ -698,6 +713,7 @@ const modeTips={
  'ESP32-C6':'切换鼠标模式时，C6 模拟的手柄通常会与 Switch 2 保持连接。顶部仍显示「在线」时，可直接继续操作。'
 }
 function statusUI(){
+ if(page==='ami')runUI()
  if(page==='appearance')shellUI()
  gripInfo()
  function status(id,s,ok){txt(id,s);$(id).classList.toggle('live',!!ok)}
@@ -902,6 +918,167 @@ function fields(l){return Object.fromEntries(l.split(' ').slice(1).map(s=>s.spli
 // The library and cover images stay in this tab. Only the selected card crosses USB.
 const cards=new Map()
 let cardState=null,cardWait=null,cardBusy=false,cardMessage='',cardListHash=''
+// Local-only Web Crypto. Layout and key derivation follow XD2Joy-Webtool a2d35da.
+// The key and the authenticated plaintext never cross the serial connection.
+const tokenCrypto=(()=>{
+ const range=[[8,0,8],[128,8,32],[16,40,36],[160,76,360],[52,436,32],[0,468,8],[84,476,44]]
+ const mac=async(k,d)=>{
+  const key=await crypto.subtle.importKey('raw',k,{name:'HMAC',hash:'SHA-256'},false,['sign'])
+  return new Uint8Array(await crypto.subtle.sign('HMAC',key,d))
+ }
+ async function derive(master,plain){
+  const end=master.indexOf(0,16),n=master[31]
+  if(end<16||end>=30||n>16)throw Error('密钥格式不正确')
+  const header=master.slice(16,end+1),p=2+header.length
+  const seed=new Uint8Array(p+64)
+  seed.set(header,2)
+  seed.set(plain.slice(41,43).slice(0,16-n),p)
+  seed.set(master.slice(32,32+n),p+16-n)
+  seed.set(plain.slice(468,476),p+16);seed.set(plain.slice(468,476),p+24)
+  for(let i=0;i<32;i++)seed[p+32+i]=plain[488+i]^master[48+i]
+  const key=master.slice(0,16),first=await mac(key,seed)
+  seed[1]=1
+  return {key:first.slice(0,16),iv:first.slice(16),h:(await mac(key,seed)).slice(0,16)}
+ }
+ const keys=(raw,d)=>Promise.all([derive(raw.subarray(0,80),d),derive(raw.subarray(80),d)])
+ async function crypt(d,k){
+  const key=await crypto.subtle.importKey('raw',k.key,'AES-CTR',false,['encrypt'])
+  d.set(new Uint8Array(await crypto.subtle.encrypt({name:'AES-CTR',counter:k.iv,length:128},key,d.subarray(44,436))),44)
+ }
+ async function sign(d,[data,tag]){
+  d.set(await mac(tag.h,d.subarray(468)),436)
+  d.set(await mac(data.h,d.subarray(41)),8)
+ }
+ async function open(raw,bytes){
+  const d=new Uint8Array(520)
+  for(const [src,dst,len] of range)d.set(bytes.subarray(src,src+len),dst)
+  const k=await keys(raw,d)
+  await crypt(d,k[0]);await sign(d,k)
+  let diff=0
+  for(let i=0;i<32;i++)diff|=(d[8+i]^bytes[128+i])|(d[436+i]^bytes[52+i])
+  if(diff){d.fill(0);throw Error('密钥与备份校验不匹配，未发送任何副本')}
+  return d
+ }
+ async function next(raw,plain,source){
+  const d=plain.slice(),out=source.slice()
+  const u=crypto.getRandomValues(new Uint8Array(7))
+  u[0]=4;d.set(u.slice(0,3),468);d[471]=0x88^u[0]^u[1]^u[2]
+  d.set(u.slice(3),472);d[0]=u[3]^u[4]^u[5]^u[6]
+  const k=await keys(raw,d)
+  await sign(d,k);await crypt(d,k[0])
+  for(const [dst,src,len] of range)out.set(d.subarray(src,src+len),dst)
+  d.fill(0)
+  return out
+ }
+ return {open,next}
+})()
+
+let retail=null,run=null,original=null,runNote='',stopping=false
+const running=()=>!!run||stopping||cardState?.loop==='1'
+function runUI(){
+ const busy=running(),a=cardState,available=a?.loop!==undefined
+ const source=cards.get(a?.hash)||original
+ const reason=!online?'请连接开发板。':!available?'需要 v1.6 固件。':
+  !ready.R||grip==='LEFT'?'请连接右手柄。':a.dirty==='1'?'有游戏写回，请先保存或导出。':
+  !window.crypto?.subtle?'当前环境不支持 Web Crypto。':!retail?'请选择本机的 160 字节密钥。':
+  !source?'请从本地卡库载入一张备份。':a.poll==='1'||a.held==='1'||a.tap==='1'?'请先移开卡片并退出扫描。':''
+ const phase=stopping?'正在停止':run?.ready?'预备就绪':busy?'正在预载':''
+ $('runBadge').hidden=!busy
+ $('runBadge').disabled=stopping
+ txt('runBadge',phase+(run?.gen>0?' '+run.gen:'')+' · 停止')
+ $('runBadge').classList.toggle('armed',!!run?.ready)
+ $('runStart').disabled=busy||cardBusy||!!reason
+ $('runStop').disabled=!busy||stopping
+ $('keyPick').disabled=busy
+ $('keyForget').disabled=busy||!retail
+ txt('keyPick',retail?'更换密钥':'导入密钥')
+ txt('runHint',busy?phase+' · 已完成 '+Math.max(0,run?.gen||0)+' 次读卡。可切回手柄总览，用游戏按键触发扫描。':
+  runNote||reason||'校验备份后生成临时副本。每次完整读取并停扫后自动换 UID。')
+ $('amiEmpty').disabled=busy
+}
+function forgetKey(){
+ retail?.fill(0);retail=null;runNote='';runUI()
+}
+$('keyPick').onclick=()=>$('keyFile').click()
+$('keyFile').onchange=async e=>{
+ const f=e.target.files[0];e.target.value=''
+ if(!f||running())return
+ forgetKey()
+ try{
+  if(f.size!==160)throw Error()
+  retail=new Uint8Array(await f.arrayBuffer())
+ }catch{runNote='需要 160 字节的 key_retail.bin。'}
+ runUI()
+}
+$('keyForget').onclick=forgetKey
+function releaseRun(message){
+ const job=run
+ run=null
+ job?.plain?.fill(0)
+ runNote=message
+ if(job)cardBusy=false
+}
+async function stopRun(message='已停止并移开。最后一份副本仍在板上内存，原始文件未改变。'){
+ if(stopping)return
+ stopping=true
+ releaseRun(message)
+ cardWait?.done('AMI ERR CLOSE')
+ runUI()
+ try{
+  await cardRequest('AMI STOP','AMI OK')
+  await cardRequest('AMI','AMI id=')
+ }catch{runNote='停止未获确认，开发板会在心跳超时后停止。'}
+ finally{stopping=false;cardPaint()}
+}
+function nfcEvent(line){
+ const [,event,,gen]=line.split(' ')
+ if(!run){if(event==='EXPIRED'||event==='OFFLINE')send('AMI');return}
+ if(event==='READY'&&/^\d+$/.test(gen))refill(run,+gen)
+ const reason={WRITE:'检测到游戏写回，连刷已暂停。请检查并保存或导出。',OFFLINE:'右手柄断开，连刷已停止。',EXPIRED:'串口心跳超时，连刷已停止。',EMPTY:'预载未完成，已停止以免重复扫描。'}[event]
+ if(reason){releaseRun(reason);send('AMI');toast(reason);cardPaint()}
+}
+async function stage(job,gen){
+ const check=()=>{if(run!==job)throw Error('已取消')}
+ const bytes=await tokenCrypto.next(retail,job.plain,job.item.data)
+ check()
+ if(await cardRequest('AMI BEGIN '+cardHash(bytes),'AMI NEXT ')!=='AMI NEXT 0')throw Error('预载启动失败')
+ for(let off=0;off<540;off+=32){
+  check()
+  const part=bytes.subarray(off,off+32)
+  if(await cardRequest('AMI DATA '+off+' '+cardHex(part),'AMI NEXT ')!=='AMI NEXT '+(off+part.length))throw Error('预载位置错误')
+ }
+ check()
+ await cardRequest(gen<0?'AMI RUN':'AMI PREP '+gen,'AMI OK')
+}
+async function refill(job,gen){
+ if(job!==run||job.gen>=gen)return
+ job.gen=gen;job.ready=false;runUI()
+ try{
+  await stage(job,gen)
+  if(job===run&&job.gen===gen){job.ready=true;cardPaint()}
+ }catch(e){if(job===run)await stopRun('预载已停止。'+e.message)}
+}
+$('runStart').onclick=async()=>{
+ if($('runStart').disabled)return
+ const item=cards.get(cardState.hash)||original
+ const job=run={item,gen:-1,ready:false}
+ cardBusy=true;runNote='';cardPaint()
+ try{
+  const plain=await tokenCrypto.open(retail,item.data)
+  if(run!==job){plain.fill(0);return}
+  original=item;job.plain=plain
+  await stage(job,-1)
+  await refill(job,0)
+ }catch(e){
+  if(job!==run)return
+  if(job.plain)await stopRun(e.message)
+  else{releaseRun(e.message);cardPaint()}
+ }
+}
+$('runStop').onclick=$('runBadge').onclick=()=>stopRun()
+setInterval(()=>{if(run&&online&&!closing&&run.gen>=0)send('AMI KEEP')},800)
+window.addEventListener('pagehide',()=>{if(running())send('AMI STOP');forgetKey()})
+
 function cardHex(data){return Array.from(data,x=>x.toString(16).padStart(2,'0')).join('')}
 function cardHash(data){
  let h=2166136261
@@ -952,7 +1129,7 @@ function cardList(){
   name.className='grow';name.textContent=item.name;id.textContent=item.id;name.append(id)
   const button=document.createElement('button')
   button.textContent=same?'已载入':'载入'
-  button.disabled=same||!online||!cardState||cardBusy
+  button.disabled=same||!online||!cardState||cardBusy||running()
   button.dataset.hash=hash
   button.onclick=()=>cardOverwrite(()=>cardAction('USE',item))
   row.append(pic,name,button);box.append(row)
@@ -969,10 +1146,11 @@ function cardOverwrite(run){
 }
 function cardPaint(){
  const a=online?cardState:null,active=a&&a.id!=='-',can=active&&ready.R&&grip!=='LEFT'
- const current=active&&cards.get(a.hash)
- const locked=cardBusy||!active
+ const current=active&&(cards.get(a.hash)||original)
+ runUI()
+ const locked=cardBusy||running()||!active
  if(cardListHash!==(a?.hash||''))cardList()
- for(const b of all('#amiList button'))b.disabled=!a||cardBusy||b.dataset.hash===a.hash
+ for(const b of all('#amiList button'))b.disabled=!a||cardBusy||running()||b.dataset.hash===a.hash
  $('amiState').classList.toggle('live',!!can)
  txt('amiState',!online?'串口未连接':!a?'等待固件响应':!ready.R?'右手柄未就绪':a.poll==='1'?'游戏正在扫描':'右手柄在线')
  txt('amiName',current?current.name:active?'已载入卡片':'尚未载入')
@@ -980,11 +1158,12 @@ function cardPaint(){
  txt('amiStats',a?'本次启动 · 读取 '+a.reads+' 次 · 写回 '+a.writes+' 次':'')
  txt('amiMemory',active?(a.dirty==='1'?'写回待保存':a.saved==='1'?'已保存到板子':'仅本次使用'):'')
  for(const key of ['amiSave','amiExport'])$(key).disabled=locked
- $('amiClear').disabled=cardBusy||!a
+ $('amiClear').disabled=cardBusy||running()||!a
  $('amiTap').disabled=locked||!can
  $('amiHold').disabled=locked||!can||a.held==='1'
  $('amiLift').disabled=locked||!(a.held==='1'||a.tap==='1')
  $('amiHold').classList.toggle('on',!!a&&a.held==='1')
+ $('amiHint').hidden=running()
  txt('amiHint',cardMessage||(!online?'连接开发板后即可载入卡片。':!a?'需要支持 amiibo 的固件（v1.4 起）。':
   !active?'载入只会更新内存。点击「保存卡片」才会替换开机卡片。':grip==='LEFT'?'请切换到含右手柄的握法。':
   !can?'请等待右手柄回连。':a.held==='1'?'持续贴卡中，每次扫描都会出示此卡。点击「移开」停止。':
@@ -994,7 +1173,12 @@ function cardParse(line){
  if(line.startsWith('AMI id=')){
   const prev=cardState
   cardState=fields(line)
-  if(page==='ami'&&prev&&+cardState.reads>+prev.reads)toast('已发送卡片数据，请查看游戏画面')
+  if(run&&cardState.loop==='1'&&+cardState.gen>run.gen&&run.gen>=0)refill(run,+cardState.gen)
+  if(run&&run.gen>=0&&cardState.loop==='0')releaseRun('板端已停止连刷。')
+  if(!run&&!stopping&&prev?.hash!==cardState.hash)original=null
+  if(cardState.dirty==='1')original=null
+  runUI()
+  if(!running()&&page==='ami'&&prev&&+cardState.reads>+prev.reads)toast('已发送卡片数据，请查看游戏画面')
   if(page==='ami')cardPaint()
  }
  if(cardWait&&(line.startsWith('AMI ERR ')||line.startsWith(cardWait.prefix)))cardWait.done(line)
@@ -1013,10 +1197,12 @@ function cardRequest(command,prefix){
  })
 }
 async function cardAction(action,item){
- if(cardBusy||!cardState||!online)return
+ if(cardBusy||running()||!cardState||!online)return
+ runNote=""
  cardBusy=true;cardMessage='';cardPaint()
  try{
   if(action==='USE'){
+   original=null
    const hash=cardHash(item.data)
    if(await cardRequest('AMI BEGIN '+hash,'AMI NEXT ')!=='AMI NEXT 0')throw Error('无法开始传输')
    for(let off=0;off<540;off+=32){
@@ -1053,15 +1239,16 @@ for(const key of ['amiFiles','amiFolder']){
 $('amiSearch').oninput=cardList
 $('amiEmpty').onclick=()=>confirmAction('清空本地列表','原始文件和板上卡片都会保留。',()=>{
  for(const item of cards.values())if(item.url)URL.revokeObjectURL(item.url)
- cards.clear();txt('amiNote','已清空本地列表');cardList();cardPaint()
+ original=null;cards.clear();txt('amiNote','已清空本地列表');cardList();cardPaint()
 })
 $('amiSave').onclick=()=>confirmAction('保存开机卡片','将当前副本写入开发板并替换之前保存的卡片。',()=>cardAction('SAVE'))
 $('amiClear').onclick=()=>confirmAction('清除板上卡片','清除内存副本及开机卡片，未保存的游戏写回将丢失。原始文件和本地列表保留。',()=>cardAction('CLEAR'))
 for(const [id,action] of Object.entries({amiTap:'TAP',amiHold:'HOLD',amiLift:'LIFT',amiExport:'GET'}))$(id).onclick=()=>cardAction(action)
 cardList()
-setInterval(()=>{if(online&&page==='ami'&&!cardBusy&&!document.hidden)send('AMI')},800)
+setInterval(()=>{if(online&&page==='ami'&&!cardBusy&&!run&&!document.hidden)send('AMI')},800)
 
 function parse(l){
+ if(l.startsWith('NFC ')){nfcEvent(l);return}
  if(l.startsWith('SHELL')){shellParse(l);return}
  if(l.startsWith('AMI ')){cardParse(l);return}
  if(!l)return
@@ -1184,7 +1371,11 @@ async function readLoop(r){
 }
 async function closePort(reason='已断开串口。蓝牙直连仍可独立工作。'){
  if(closing)return
+ const wasRunning=running()
  closing=true;stopPC();queue=[];enable();cardWait?.done('AMI ERR CLOSE');cardState=null
+ releaseRun('');original=null;stopping=false
+ if(wasRunning&&writer){try{await writer.write(new TextEncoder().encode('AMI STOP\n'))}catch{}}
+ runUI()
  try{if(reader)await reader.cancel();await reading}catch(e){log(String(e))}
  try{if(writer){await writer.ready.catch(()=>{});writer.releaseLock()}}catch(e){log(String(e))}
  try{if(port)await port.close()}catch(e){log(String(e))}
