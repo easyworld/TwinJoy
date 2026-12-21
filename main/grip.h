@@ -10,8 +10,9 @@ typedef struct {
     bool a_sent, suppress_a;
     bool from_single, rebuilt;
     uint8_t link_timeouts;
-    int64_t switch_deadline;
-    int64_t right_at, feedback_until, confirm_at, a_until;
+    int64_t switch_deadline, fast_pair_until;
+    int64_t submitted_at[2];
+    int64_t feedback_until, confirm_at, a_until;
     int64_t deadline, stable_at, release_at, retry_at;
 } grip_t;
 
@@ -24,6 +25,18 @@ static void grip_begin_pair(grip_t *g, int64_t now) {
     grip_arm(g,GRIP_BOTH,now);
     g->from_single=true;
     g->switch_deadline=g->deadline;
+    g->fast_pair_until=now+10000000;
+}
+// Only accelerate advertising during the initial switch from a horizontal
+// controller. Leave ordinary reconnects and the recovery attempt unchanged.
+static bool grip_fast_pair(const grip_t *g, int64_t now) {
+    return g->deadline && now < g->fast_pair_until;
+}
+static int64_t grip_setup_delay(const grip_t *g, bool left, bool other_ready, int64_t now) {
+    if(!other_ready || !g->from_single || !g->deadline)return 400000;
+    // Left completing last takes longer. Keep the conservative guard for it.
+    if(left)return 1400000;
+    return grip_fast_pair(g,now) ? 850000 : 400000;
 }
 static bool grip_can_rebuild(const grip_t *g) {
     return g->from_single && !g->rebuilt && g->selected==GRIP_BOTH;
@@ -44,7 +57,7 @@ static bool grip_active(const grip_t *g) {
 }
 static void grip_stop(grip_t *g) {
     g->deadline=g->stable_at=g->release_at=g->retry_at=0;
-    g->right_at=g->feedback_until=g->confirm_at=g->a_until=0;
+    g->feedback_until=g->confirm_at=g->a_until=0;
 }
 
 static uint16_t grip_confirm_key(uint8_t selected, unsigned side) {
@@ -58,9 +71,8 @@ static uint16_t grip_confirm_key(uint8_t selected, unsigned side) {
 static void grip_submitted(grip_t *g, unsigned side, uint16_t mask, int64_t now) {
     if(!(g->selected&(1u<<side)))return;
     unsigned chord=g->selected==GRIP_BOTH?0x10:0xc000;
-    if(g->release_at && (mask&chord)==chord){
-        // Start the lead time from the first accepted L report.
-        if(side && g->right_at==INT64_MAX)g->right_at=now+90000;
+    if(g->release_at && (mask&chord)==chord && !(g->submitted&(1u<<side))){
+        g->submitted_at[side]=now;
         g->submitted|=1u<<side;
     }
     if(g->confirm_at && !mask)g->neutral|=1u<<side;
@@ -124,10 +136,9 @@ static bool grip_tick(grip_t *g, uint8_t connected, uint8_t ready, int64_t now, 
     g->deadline=g->stable_at=g->retry_at=0;
     g->attempt++;
     g->feedback=g->submitted=g->neutral=0;
-    // Lead with L on the first and last attempts. Try simultaneous L+R in between.
-    bool lead=g->selected==GRIP_BOTH && g->attempt!=2;
-    g->right_at=lead?INT64_MAX:0;
-    g->release_at=now+(lead?90000:0)+(g->selected!=GRIP_BOTH?450000:
+    g->submitted_at[0]=g->submitted_at[1]=0;
+    // Both buttons become eligible on the same tick. The links have independent schedules.
+    g->release_at=now+(g->selected!=GRIP_BOTH?450000:
                        g->attempt==GRIP_LIMIT?2000000:1100000);
     return true;
 }
@@ -135,6 +146,5 @@ static bool grip_tick(grip_t *g, uint8_t connected, uint8_t ready, int64_t now, 
 static uint16_t grip_buttons(const grip_t *g, unsigned side, int64_t now) {
     if(g->a_until && now<g->a_until)return grip_confirm_key(g->selected,side);
     if(now>=g->release_at || !(g->selected & (1u<<side)))return 0;
-    if(!side && now<g->right_at)return 0;
     return g->selected==GRIP_BOTH ? 0x0010 : 0xc000;
 }

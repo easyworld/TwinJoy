@@ -73,7 +73,7 @@ static nvs_handle_t nv;
 #include "amiibo_control.h"
 static int gap(struct ble_gap_event *e,void *arg);
 static int adv=-1,prefer=0;
-static bool host_paused,wake_timeout;
+static bool host_paused,wake_timeout,fast_pair_adv;
 static int64_t wake_until;
 static int64_t rotate_at,restart_at,grip_resume_at;
 #include "controller_identity.h"
@@ -116,7 +116,7 @@ static void cancel_grip(void){
 // Offer the left identity first, retaining the normal rotation fallback.
 static void restart_pair(int64_t now){
     prefer=1;
-    grip_resume_at=now+1400000;
+    grip_resume_at=now+(grip_fast_pair(&grip,now)?650000:1400000);
     if(adv>=0 && ble_gap_adv_active() && !ble_gap_adv_stop())
         adv=advertising_side=-1;
     for(int i=0;i<2;i++)
@@ -176,8 +176,10 @@ static void next_ad(int64_t now){
         free1=free1 && pad[1].bonded;
     }
     if(adv>=0 && !ble_gap_adv_active())return;
+    bool fast=grip_fast_pair(&grip,now);
     if(ble_gap_adv_active()){
-        if(adv>=0 && pad[adv].enabled && (!(free0&&free1) || now<rotate_at))return;
+        if(adv>=0 && pad[adv].enabled && fast_pair_adv==fast &&
+           (!(free0&&free1) || now<rotate_at))return;
         if(ble_gap_adv_stop())return;
         advertising_side=-1;adv=-1;
     }
@@ -198,12 +200,15 @@ static void next_ad(int64_t now){
         // XD2Joy ADV_OFF_WAKE = manufacturer-specific data byte 11.
         raw[5+11]=0x81;
         p.itvl_min=p.itvl_max=0x20;
+    }else if(fast){
+        // Short interval, ordinary payload. Never set the console wake flag.
+        p.itvl_min=p.itvl_max=0x20;
     }
     int rc=ble_gap_adv_set_data(raw,sizeof raw);
     if(!rc)rc=ble_gap_adv_start(BLE_OWN_ADDR_PUBLIC,
         NULL,BLE_HS_FOREVER,&p,gap,j);
     printf("%s ADV bond=%d rc=%d\n",j->name,j->bonded,rc);
-    if(!rc){advertising_side=idx;adv=idx;prefer=1-idx;rotate_at=now+5000000;}
+    if(!rc){advertising_side=idx;adv=idx;prefer=1-idx;rotate_at=now+5000000;fast_pair_adv=fast;}
     else restart_at=now+1000000;
 }
 static int send_packet(side_t *j,uint16_t handle,const void *buf,int len){
@@ -290,10 +295,8 @@ static void command(side_t *j,const uint8_t *d,int size){
         if(j->streaming && !j->setup_query){
             j->setup_query=true;
             j->shell_wait=SHELL_DELAY;
-            // A late left setup was often followed by a missed first L+R.
-            // Give just that path another second before pressing the chord.
-            bool late_left=grip.from_single && grip.deadline && j->left && pad[0].setup_query;
-            j->grip_after=esp_timer_get_time()+(late_left ? 1400000 : 400000);
+            int64_t now=esp_timer_get_time();
+            j->grip_after=now+grip_setup_delay(&grip,j->left,pad[!j->left].setup_query,now);
             if(!host_paused && !setup_used && j->enabled && grip_screen() && grip_initialized()){
                 setup_used=true;
                 if(!grip_active(&grip))grip_arm(&grip,grip.selected,esp_timer_get_time());
@@ -599,11 +602,18 @@ static void service_side(side_t *j,int64_t now){
         if(!j->left)r[14]=ami_tick(&ami,now/1000);
         int rc=send_packet(j,hid,r,sizeof r);
         if(rc){if(!j->dropped++) printf("REPORT rc=%d\n",rc);}else{
+            if(grip_active(&grip)){
+                uint8_t prev=grip.submitted;
+                // Timestamp each accepted report independently, not the shared tick.
+                grip_submitted(&grip,j->left,mask,esp_timer_get_time());
+                if(prev!=GRIP_BOTH && grip.submitted==GRIP_BOTH)
+                    printf("CHORD_US attempt=%u r_minus_l=%lld\n",grip.attempt,
+                        (long long)(grip.submitted_at[0]-grip.submitted_at[1]));
+            }
             j->reports++;
             if(!j->left && r[14]!=prev_nfc && r[14]==1 && ami.scan.present)
                 ami_event("FOUND",now/1000);
             if(j->setup_query && j->shell_wait)j->shell_wait--;
-            if(grip_active(&grip))grip_submitted(&grip,j->left,mask,now);
         }
         unsigned period=j->interval*1250;
         j->next_us+=period;

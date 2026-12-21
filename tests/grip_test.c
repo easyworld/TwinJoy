@@ -11,7 +11,7 @@ static void test_confirm(unsigned target){
     assert(!g.feedback); // no chord delivered yet
     grip_submitted(&g,1,grip_buttons(&g,1,510000),510000);
     if(target==GRIP_BOTH){
-        assert(!grip_buttons(&g,0,599999));
+        assert(grip_buttons(&g,0,500000)==0x10);
         assert(grip_buttons(&g,0,600000)==0x10);
     }
     grip_submitted(&g,0,grip_buttons(&g,0,600000),600000);
@@ -67,6 +67,38 @@ static void test_confirm(unsigned target){
     assert(!g.a_sent && !g.suppress_a && !g.feedback);
 }
 
+static void test_pair_timing(void){
+    grip_t g;
+    const int64_t start=10000000000LL;
+    grip_arm(&g,GRIP_BOTH,start);
+    assert(!grip_fast_pair(&g,start));
+    assert(grip_setup_delay(&g,false,true,start)==400000);
+    assert(grip_setup_delay(&g,true,true,start)==400000);
+
+    grip_begin_pair(&g,start);
+    assert(grip_fast_pair(&g,start));
+    assert(grip_fast_pair(&g,start+9999999));
+    assert(!grip_fast_pair(&g,start+10000000));
+    assert(grip_setup_delay(&g,false,false,start)==400000);
+    assert(grip_setup_delay(&g,true,false,start)==400000);
+    assert(grip_setup_delay(&g,false,true,start)==850000);
+    assert(grip_setup_delay(&g,true,true,start)==1400000);
+    assert(grip_setup_delay(&g,false,true,start+10000000)==400000);
+    grip_t end=g;
+    grip_stop(&end);
+    assert(!grip_fast_pair(&end,start+1));
+    end=g;
+    grip_rebuild(&end);
+    assert(!grip_fast_pair(&end,start+1));
+    assert(grip_setup_delay(&end,false,true,start+1)==400000);
+    assert(grip_setup_delay(&end,true,true,start+1)==1400000);
+
+    // The fast window must close on the first chord, even before ten seconds.
+    assert(!grip_tick(&g,3,3,start+5000000,false));
+    assert(grip_tick(&g,3,3,start+5400000,false));
+    assert(!grip_fast_pair(&g,start+5400000));
+}
+
 static void test_pair_recovery(void){
     grip_t g;
     // Ordinary reconnects and manual regroup requests must never tear down links.
@@ -94,8 +126,14 @@ static void test_pair_recovery(void){
         for(int count=1;count<=GRIP_LIMIT;count++){
             assert(grip_tick(&g,3,3,t,auto_a));
             assert(g.attempt==count);
-            grip_submitted(&g,1,16,t);
-            grip_submitted(&g,0,16,t+90000);
+            assert(!g.submitted_at[0] && !g.submitted_at[1]);
+            assert(grip_buttons(&g,0,t)==16 && grip_buttons(&g,1,t)==16);
+            assert(g.release_at==t+(count==3?2000000:1100000));
+            unsigned first=count%2;
+            grip_submitted(&g,first,16,t+30);
+            grip_submitted(&g,first,16,t+60);
+            grip_submitted(&g,!first,16,t+95);
+            assert(g.submitted_at[first]==t+30 && g.submitted_at[!first]==t+95);
             t=g.release_at;
             grip_tick(&g,3,3,t,auto_a);
             if(count<GRIP_LIMIT)t=g.retry_at;
@@ -130,6 +168,7 @@ static void test_pair_recovery(void){
 }
 
 int main(void){
+    test_pair_timing();
     test_pair_recovery();
     for(unsigned target=1;target<=3;target++){
         test_confirm(target);
@@ -144,12 +183,12 @@ int main(void){
         assert(!grip_tick(&g,target,target,599999,false));
         assert(grip_tick(&g,target,target,600000,false));
         if(target==GRIP_BOTH){
-            assert(!grip_buttons(&g,0,690000)); // no L report accepted yet
+            assert(grip_buttons(&g,0,600000)==0x10);
             assert(grip_buttons(&g,1,600000)==0x10);
             grip_submitted(&g,1,0x10,691000);
-            assert(!grip_buttons(&g,0,780999));
+            assert(grip_buttons(&g,0,691000)==0x10);
         }
-        int64_t release=target==GRIP_BOTH?1790000:1050000;
+        int64_t release=target==GRIP_BOTH?1700000:1050000;
         for(unsigned side=0;side<2;side++){
             unsigned expected=(target&(1u<<side))?(target==3?0x10:0xc000):0;
             assert(grip_buttons(&g,side,781000)==expected);
@@ -170,16 +209,16 @@ int main(void){
     assert(!g.feedback);
     assert(!grip_tick(&g,3,3,100000,false));
     assert(grip_tick(&g,3,3,500000,false) && g.attempt==1);
-    assert(!grip_tick(&g,3,3,1690000,false));
+    assert(!grip_tick(&g,3,3,1600000,false));
     assert(!grip_buttons(&g,0,1700000) && !grip_buttons(&g,1,1700000));
-    assert(!grip_tick(&g,3,3,2239999,false));
-    assert(grip_tick(&g,3,3,2240000,false) && g.attempt==2);
-    assert(grip_buttons(&g,0,2240000)==0x10 && grip_buttons(&g,1,2240000)==0x10);
-    assert(!grip_tick(&g,3,3,3340000,false));
-    assert(grip_tick(&g,3,3,3890000,false) && g.attempt==3);
-    assert(!grip_buttons(&g,0,3890000) && grip_buttons(&g,1,3890000)==0x10);
-    assert(grip_buttons(&g,1,5979999)==0x10);
-    assert(!grip_tick(&g,3,3,5980000,false) && !grip_active(&g));
+    assert(!grip_tick(&g,3,3,2149999,false));
+    assert(grip_tick(&g,3,3,2150000,false) && g.attempt==2);
+    assert(grip_buttons(&g,0,2150000)==0x10 && grip_buttons(&g,1,2150000)==0x10);
+    assert(!grip_tick(&g,3,3,3250000,false));
+    assert(grip_tick(&g,3,3,3800000,false) && g.attempt==3);
+    assert(grip_buttons(&g,0,3800000)==0x10 && grip_buttons(&g,1,3800000)==0x10);
+    assert(grip_buttons(&g,1,5799999)==0x10);
+    assert(!grip_tick(&g,3,3,5800000,false) && !grip_active(&g));
     assert(!grip_tick(&g,3,3,9000000,false));
 
     // One side is insufficient. Two replies stop even between attempts.

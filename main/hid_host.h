@@ -518,7 +518,13 @@ static void hid_poll(int64_t now){
         if(d->saved && l->h==NO_LINK && now>d->retry)missing=true;
     }
     if(!missing && !hid_busy())hold_until=0;
-    if(missing && now>next_scan && now>manual_until && !ble_gap_disc_active() && !hid_busy())start_scan(false);
+    // Keep the radio available while the console initializes the pair.
+    // Don't interrupt a user scan, an established link or a pending connection.
+    if(missing && grip_fast_pair(&grip,now)){
+        if(!listing && ble_gap_disc_active() && !hid_busy())ble_gap_disc_cancel();
+    }else if(missing && now>next_scan && now>manual_until && !ble_gap_disc_active() && !hid_busy()){
+        start_scan(false);
+    }
 }
 static void hid_init(void){
     uint8_t a[6];memcpy(a,pad[0].local,6);
