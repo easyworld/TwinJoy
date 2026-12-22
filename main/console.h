@@ -69,7 +69,7 @@ static void console_line(const char *arg){
         restart_at=esp_timer_get_time()+(console_connected()?800000:0);
         for(int i=0;i<2;i++){
             side_t *j=&pad[i];
-            j->keys=j->dx=j->dy=0;
+            clear_input(j);
             if(ONLINE(j))ble_gap_terminate(j->conn,BLE_ERR_REM_USER_CONN_TERM);
         }
     }else if(!strcmp(arg," FORGET CONFIRM")){

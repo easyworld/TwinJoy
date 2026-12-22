@@ -2,7 +2,7 @@
 
 **用一块 ESP32 模拟 Joy-Con 2，让键盘和鼠标控制 Nintendo Switch 2。**
 
-[下载固件](#固件下载) · [快速开始](#快速开始) · [使用指南](docs/GUIDE.md) · [v1.8 正式版](https://github.com/easyworld/TwinJoy/releases/tag/v1.8)
+[下载固件](#固件下载) · [快速开始](#快速开始) · [使用指南](docs/GUIDE.md) · [v1.8.1 正式版](https://github.com/easyworld/TwinJoy/releases/tag/v1.8.1)
 
 把低功耗蓝牙（BLE）键鼠直接配对到开发板，配置完成后就能脱离电脑使用。也可以用浏览器转发电脑上的键鼠输入。两种方式可以混用，比如用笔记本键盘控制移动，用直连开发板的鼠标控制视角。
 
@@ -20,17 +20,15 @@
 
 TwinJoy 稳定支持 **ESP32-C3、ESP32-S3 和 ESP32-C6**，三款芯片都已通过 Switch 2 实机验证。
 
-从下表下载对应型号的固件，再下载三款芯片共用的[网页控制台（controller.html）](https://github.com/easyworld/TwinJoy/releases/download/v1.8/controller.html)。无需编译或部署服务器。
+从下表下载对应型号的固件，再下载三款芯片共用的[网页控制台（controller.html）](https://github.com/easyworld/TwinJoy/releases/download/v1.8.1/controller.html)。无需编译或部署服务器。
 
 | 开发板芯片 | 连接电脑的接口 | 固件下载 |
 | --- | --- | --- |
-| ESP32-C3 | 原生 USB Serial/JTAG | [twinjoy-esp32c3-full.bin](https://github.com/easyworld/TwinJoy/releases/download/v1.8/twinjoy-esp32c3-full.bin) |
-| ESP32-S3 | 原生 USB Serial/JTAG | [twinjoy-esp32s3-full.bin](https://github.com/easyworld/TwinJoy/releases/download/v1.8/twinjoy-esp32s3-full.bin) |
-| ESP32-C6 | CH343 转 UART0 或原生 USB Serial/JTAG | [twinjoy-esp32c6-full.bin](https://github.com/easyworld/TwinJoy/releases/download/v1.8/twinjoy-esp32c6-full.bin) |
+| ESP32-C3 | CH343 转 UART0 或原生 USB Serial/JTAG | [twinjoy-esp32c3-full.bin](https://github.com/easyworld/TwinJoy/releases/download/v1.8.1/twinjoy-esp32c3-full.bin) |
+| ESP32-S3 | 原生 USB Serial/JTAG | [twinjoy-esp32s3-full.bin](https://github.com/easyworld/TwinJoy/releases/download/v1.8.1/twinjoy-esp32s3-full.bin) |
+| ESP32-C6 | CH343 转 UART0 或原生 USB Serial/JTAG | [twinjoy-esp32c6-full.bin](https://github.com/easyworld/TwinJoy/releases/download/v1.8.1/twinjoy-esp32c6-full.bin) |
 
-[固件 SHA-256 校验值](firmware/SHA256SUMS.txt) · [打包下载源码、固件和控制台](https://github.com/easyworld/TwinJoy/releases/download/v1.8/TwinJoy-v1.8.zip)
-
-如果你的 ESP32-C3 只有 CH343 转 UART0 接口，请按[串口排查指南](docs/GUIDE.md#常见问题)构建主分支固件。上表的 v1.8 固件在 C3 上仅支持原生 USB。
+[固件 SHA-256 校验值](firmware/SHA256SUMS.txt) · [打包下载源码、固件和控制台](https://github.com/easyworld/TwinJoy/releases/download/v1.8.1/TwinJoy-v1.8.1.zip)
 
 ## 快速开始
 

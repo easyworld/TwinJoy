@@ -133,8 +133,8 @@ static bool twin_line(const char *line){
         int64_t now=esp_timer_get_time();
         int x[2]={0},y[2]={0};uint16_t key[2]={0};
         for(int i=0;i<2;i++){
-            if(now<pad[i].release_us && pad[i].streaming){
-                key[i]=pad[i].keys;x[i]=pad[i].dx;y[i]=pad[i].dy;
+            if(pad[i].streaming){
+                key[i]=pad[i].edges.active;x[i]=pad[i].dx;y[i]=pad[i].dy;
             }
             hid_mix(i==1,key+i,x+i,y+i,now);
             if(now-viewed<180000)key[i]|=observed[i];

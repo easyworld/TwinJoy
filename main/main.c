@@ -41,6 +41,7 @@ static bool report_room(void){
 
 #include "XData_left.h"
 #include "shell.h"
+#include "edges.h"
 static shell_t shell;
 static const uint8_t left_cfg3[]={0x35,0xdc,0xdf,0xec,0xfc,0x92,0xee,0x19};
 typedef struct {
@@ -54,13 +55,18 @@ typedef struct {
     int retry_len;
     unsigned skipped,seq,reports,dropped,interval,shell_wait;
     int64_t next_us,release_us,connected_at,grip_after;
-    uint16_t keys;
+    edges_t edges;
     int dx,dy;
 } side_t;
 static side_t pad[2]={
     {.name="right",.enabled=true,.conn=BLE_HS_CONN_HANDLE_NONE},
     {.name="left",.left=true,.enabled=true,.conn=BLE_HS_CONN_HANDLE_NONE}
 };
+static void clear_input(side_t *j){
+    edges_reset(&j->edges);
+    j->dx=j->dy=0;
+    j->release_us=0;
+}
 #define ONLINE(j) ((j)->conn!=BLE_HS_CONN_HANDLE_NONE)
 static side_t *by_handle(uint16_t h){
     for(int i=0;i<2;i++) if(ONLINE(&pad[i]) && pad[i].conn==h)return &pad[i];
@@ -400,7 +406,7 @@ static int gap(struct ble_gap_event *e,void *arg){
         }
         j->streaming=j->have_key=j->encrypted=j->pending=j->subscribed=false;j->retry_len=0;j->skipped=0;
         memset(j->candidate,0,sizeof j->candidate);
-        j->keys=j->dx=j->dy=0;
+        clear_input(j);
         restart_at=esp_timer_get_time()+250000;
         if(grip.releasing_single && !ONLINE(&pad[0]) && !ONLINE(&pad[1])){
             if(grip_fast_pair(&grip,esp_timer_get_time()))restart_at=grip_resume_at;
@@ -431,7 +437,10 @@ static int gap(struct ble_gap_event *e,void *arg){
         break;
     case BLE_GAP_EVENT_MTU: printf("MTU %d\n",e->mtu.value);break;
     case BLE_GAP_EVENT_SUBSCRIBE:
-        if(e->subscribe.attr_handle==hid) j->subscribed=e->subscribe.cur_notify;
+        if(e->subscribe.attr_handle==hid){
+            j->subscribed=e->subscribe.cur_notify;
+            if(!j->subscribed)clear_input(j);
+        }
         printf("SUB %04x=%d\n",e->subscribe.attr_handle,e->subscribe.cur_notify);break;
     default: break;
     }
@@ -466,7 +475,15 @@ static void shell_set(const char *arg){
     puts("SHELL_OK");
     shell_status();
 }
+static void edge_status(void){
+    for(int i=0;i<2;i++){
+        edges_t *q=&pad[i].edges;
+        printf("KEYS %c depth=%u queued=%u sent=%u overflow=%u aborted=%u active=%x\n",
+            i?'L':'R',q->count+q->inflight,q->queued,q->submitted,q->overflow,q->aborted,q->active);
+    }
+}
 static void status(void){
+    edge_status();
     console_status();
     profile_status();
     grip_status();
@@ -484,7 +501,9 @@ static void status(void){
 static void input(side_t *j,unsigned buttons,int x,int y,int ms){
     if(!j->streaming || !j->encrypted || !j->subscribed)return;
     if(buttons && j->enabled)cancel_grip();
-    j->keys=buttons;j->dx=x;j->dy=y;
+    if(!j->enabled || host_paused)return;
+    if(!edges_add(&j->edges,buttons,esp_timer_get_time()))puts("KEYS_ERR OVERFLOW");
+    j->dx=x;j->dy=y;
     j->release_us=esp_timer_get_time()+ms*1000;
 }
 static void select_grip(uint8_t target,bool persist){
@@ -509,7 +528,7 @@ static void select_grip(uint8_t target,bool persist){
         for(int i=0;i<2;i++){
             side_t *j=&pad[i];
             j->enabled=!!(target&(1u<<i));
-            j->keys=j->dx=j->dy=0;
+            clear_input(j);
             observed[i]=0;
             if(!j->enabled && ONLINE(j))ble_gap_terminate(j->conn,BLE_ERR_REM_USER_CONN_TERM);
         }
@@ -520,7 +539,34 @@ static void select_grip(uint8_t target,bool persist){
     }
     grip_status();
 }
+// TAP uses a single controller snapshot. Validate both sides before enqueueing.
+static void tap_command(const char *arg){
+    unsigned bits[2];
+    if(!tap_masks(arg,bits)){
+        puts("TAP_ERR INVALID");return;
+    }
+    for(int i=0;i<2;i++)if(bits[i]){
+        side_t *j=&pad[i];
+        if(host_paused || !j->enabled || !j->streaming || !j->encrypted || !j->subscribed){
+            puts("TAP_ERR OFFLINE");return;
+        }
+        if(j->edges.requested || j->edges.count>EDGE_CAP-2){puts("TAP_ERR BUSY");return;}
+    }
+    cancel_grip();
+    int64_t now=esp_timer_get_time();
+    for(int i=0;i<2;i++)if(bits[i]){
+        edges_add(&pad[i].edges,bits[i],now);
+        edges_add(&pad[i].edges,0,now);
+    }
+    puts("TAP_OK");
+}
 static void serial_line(const char *line){
+    if(!strcmp(line,"KEYS")){edge_status();return;}
+    if(!strcmp(line,"KEYS STOP")){
+        for(int i=0;i<2;i++){clear_input(&pad[i]);observed[i]=0;}
+        return;
+    }
+    if(!strncmp(line,"TAP",3) && (!line[3] || line[3]==' ')){tap_command(line+3);return;}
     if(!strncmp(line,"HOST",4) && (!line[4] || line[4]==' ')){console_line(line+4);return;}
     if(!strcmp(line,"SHELL")){shell_status();return;}
     if(!strncmp(line,"SHELL ",6)){shell_set(line+6);return;}
@@ -580,7 +626,11 @@ static void serial_line(const char *line){
     }
 }
 static void service_side(side_t *j,int64_t now){
-    if(now>=j->release_us) j->keys=j->dx=j->dy=0;
+    if(j->release_us && now>=j->release_us){
+        j->dx=j->dy=0;j->release_us=0;
+        if(!edges_add(&j->edges,0,now))puts("KEYS_ERR OVERFLOW");
+    }
+    edges_tick(&j->edges,now);
     if(j->retry_len && !send_packet(j,rsp,j->retry,j->retry_len)){
         if(!j->left && j->retry[0]==1)ami_sent(j->retry[3],j->retry+8,now/1000);
         j->retry_len=0;
@@ -596,7 +646,7 @@ static void service_side(side_t *j,int64_t now){
             memcpy(r,L_REAL_REPORTS[j->seq%L_REPORT_COUNT],sizeof r);
             memcpy(r+14,LEFT_HELD,LEFT_HELD_LEN);
         }else memcpy(r,REAL_REPORTS[mode==MODE_STICK?12+j->seq%(REPORT_COUNT-12):25+j->seq%13],sizeof r);
-        int x=j->dx,y=j->dy;uint16_t mask=j->keys;
+        int x=j->dx,y=j->dy;uint16_t mask=j->edges.active;
         hid_mix(j->left,&mask,&x,&y,now);
         bool attached=shell_attached(&shell,grip.selected==GRIP_BOTH,j->setup_query,j->shell_wait);
         if(!attached)mask&=~0x0400u;
@@ -622,6 +672,7 @@ static void service_side(side_t *j,int64_t now){
                     printf("CHORD_US attempt=%u r_minus_l=%lld\n",grip.attempt,
                         (long long)(grip.submitted_at[0]-grip.submitted_at[1]));
             }
+            edges_sent(&j->edges,esp_timer_get_time());
             j->reports++;
             if(!j->left && r[14]!=prev_nfc && r[14]==1 && ami.scan.present)
                 ami_event("FOUND",now/1000);

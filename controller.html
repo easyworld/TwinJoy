@@ -286,7 +286,7 @@ dialog{width:min(480px,95%);color:inherit;border:1px solid #414956;padding:24px;
  <div class="row"><button id="hostConnect">重新连接</button><button id="hostPause">断开并暂停回连</button><button class="danger" id="hostForget">清除主机配对</button></div>
  <details><summary>连接统计</summary><pre id="stats">等待设备</pre></details>
 </article>
-<article class="stack"><div class="split"><h2>串口记录</h2><button id="clear">清空记录</button></div><pre id="log"></pre><p>网页通过 Web Serial 访问开发板。总览页连接后启用键盘，按 Esc 暂停。切换窗口会释放按键和摇杆。直连不依赖网页，断开串口后仍可用。</p></article>
+<article class="stack"><div class="split"><h2>串口记录</h2><button id="clear">清空记录</button></div><p id="keyStats" hidden></p><pre id="log"></pre><p>网页通过 Web Serial 访问开发板。总览页连接后启用键盘，按 Esc 暂停。切换窗口会释放按键和摇杆。直连不依赖网页，断开串口后仍可用。</p></article>
 </section>
 </div></main>
 <dialog id="dialog"><div class="stack"><h2 id="dtitle"></h2><div id="dinner" class="stack"></div><div class="row"><button class="grow" id="cancel">取消</button><button class="primary grow" id="ok">确定</button></div></div></dialog>
@@ -677,7 +677,7 @@ function endDrag(i,e,tap=false){
  drags.delete(i)
  d.b.classList.remove('grabbing','tilted')
  moveCap(i,0,0)
- if(tap&&!d.moved)pulses.set(i,performance.now()+75)
+ if(tap&&!d.moved)shortPulse(i,75)
  if(d.b.hasPointerCapture(d.id))d.b.releasePointerCapture(d.id)
  sendFrame()
 }
@@ -715,11 +715,11 @@ function bindPad(b){
   if(document.activeElement?.matches('input,select,button'))document.activeElement.blur()
   if(isStick&&!secondary)return beginDrag(b,i,e)
   b.setPointerCapture(e.pointerId)
-  held.set(e.pointerId,i);pulses.set(i,performance.now()+65)
+  held.set(e.pointerId,i);if(edgeMode())sendFrame();else pulses.set(i,performance.now()+65)
  }
  b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>{
   if(wakePointer===e.pointerId)cancelHome()
-  held.delete(e.pointerId)
+  if(held.delete(e.pointerId))buttonChanged()
   if(isStick)endDrag(i,e,e.type==='pointerup')
  }
  b.onkeydown=e=>{
@@ -727,9 +727,9 @@ function bindPad(b){
   e.preventDefault()
   if(e.repeat)return
   if(editing)return quickBind(i)
-  held.set('focus',i);pulses.set(i,performance.now()+65)
+  held.set('focus',i);if(edgeMode())sendFrame();else pulses.set(i,performance.now()+65)
  }
- b.onkeyup=b.onblur=()=>held.delete('focus')
+ b.onkeyup=b.onblur=()=>{if(held.delete('focus'))buttonChanged()}
 }
 function paint(a){
  lastAxes=a
@@ -1110,11 +1110,28 @@ $('profilePick').onchange=e=>{if(e.target.value!=='')applyProfile(+e.target.valu
 
 
 // A single queue orders all serial writes. Never replay input after reconnecting.
-let queue=[],sending=false,lastStatus=0
+let queue=[],sending=false,lastStatus=0,keyStats={}
+function sameButtons(a,b){
+ if(!a?.startsWith('D ')||!b.startsWith('D ')||a.includes('\n')||b.includes('\n'))return false
+ const x=a.split(' '),y=b.split(' ')
+ return x[1]===y[1]&&x[4]===y[4]
+}
+function edgeMode(){return !!(keyStats.L||keyStats.R)}
+function buttonChanged(){if(edgeMode())sendFrame()}
+function shortPulse(i,ms){
+ if(!edgeMode()){pulses.set(i,performance.now()+ms);return}
+ held.set('pulse',i);sendFrame();held.delete('pulse');sendFrame()
+}
 async function send(s){
  if(!writer||closing)return
  if((s==='VIEW'||s==='MOTION')&&(queue.length||sending))return
- if(s.startsWith('D ')&&queue.at(-1)?.startsWith('D '))queue.pop()
+ // Keep transitions even when a Web Serial write is still pending.
+ if(sameButtons(queue.at(-1),s))queue.pop()
+ if(s.startsWith('D ')&&queue.length>=64){
+  queue=queue.filter(v=>!v.startsWith('D '))
+  s=edgeMode()?'KEYS STOP':'D 0 0 0 0 0 0'
+  toast('串口积压，已释放按键。请降低输入速度')
+ }
  queue.push(s)
  if(sending)return
  sending=true
@@ -1539,6 +1556,15 @@ restoreCards();cardList()
 setInterval(()=>{if(online&&page==='ami'&&!cardBusy&&!run&&!document.hidden)send('AMI')},800)
 
 function parse(l){
+ if(l==='KEYS_ERR OVERFLOW'){toast('按键队列已满，已释放该侧按键');return}
+ if(/^KEYS [LR] depth=/.test(l)){
+  const k=l[5];keyStats[k]=fields(l)
+  const summary=['L','R'].filter(i=>keyStats[i]).map(i=>{
+   const a=keyStats[i]
+   return (i==='L'?'左':'右')+' · 待发 '+a.depth+'　已提交 '+a.sent+' / '+a.queued+'　溢出 '+a.overflow+'　取消 '+a.aborted
+  })
+  txt('keyStats',summary.join('　｜　'));$('keyStats').hidden=false;return
+ }
  if(/^PROFILE mode=\d+ mg=\d+ gg=\d+ gain=\d+ flags=\d+ bind=[a-f0-9]{64}$/i.test(l)){
   const a=fields(l)
   bootProfile={mode:+a.mode,mg:+a.mg,gg:+a.gg,gain:+a.gain,flags:+a.flags,bind:a.bind.match(/../g).map(x=>parseInt(x,16))}
@@ -1678,7 +1704,9 @@ async function closePort(reason='已断开串口。蓝牙直连仍可独立工�
  if(closing)return
  const wasRunning=running()
  cancelHome();host=null;bootProfile=null;selectedProfile='';resetReadStats()
- closing=true;stopPC();queue=[];enable();cardWait?.done('AMI ERR CLOSE');cardState=null
+ closing=true;stopPC();queue=[];
+ if(edgeMode()&&writer){try{await writer.write(new TextEncoder().encode('KEYS STOP\n'))}catch{}}
+ keyStats={};$('keyStats').hidden=true;enable();cardWait?.done('AMI ERR CLOSE');cardState=null
  releaseRun('');original=null;stopping=false
  if(wasRunning&&writer){try{await writer.write(new TextEncoder().encode('AMI STOP\n'))}catch{}}
  runUI()
@@ -1737,7 +1765,10 @@ function resumeKeyboard(){
 }
 function releaseInput(){
  mx=my=0;down.clear();held.clear();pulses.clear();quickKeys.clear();resetDrags()
- if(had&&writer&&!closing)send('D 0 0 0 0 0 0')
+ if(writer&&!closing&&edgeMode()){
+  queue=queue.filter(s=>!s.startsWith('D '))
+  send('KEYS STOP')
+ }else if(had&&writer&&!closing)send('D 0 0 0 0 0 0')
  had=false;paint([0,0,0,0,0,0])
 }
 function stopPC(){
@@ -1817,12 +1848,13 @@ function shortcut(e){
  if(!ready[isLeft(index)?'L':'R']){if(!e.repeat)toast('该侧手柄尚未就绪');return}
  e.preventDefault()
  if(e.repeat||down.has(k))return
- down.add(k);quickKeys.set(k,performance.now()+40)
+ down.add(k);if(edgeMode())sendFrame();else quickKeys.set(k,performance.now()+40)
 }
 window.addEventListener('keydown',shortcut,true)
 window.addEventListener('keyup',e=>{
  const k=physicalKey(e)
- if(down.delete(k)&&performance.now()<(quickKeys.get(k)||0))quickKeys.set(k,performance.now()+35)
+ if(!down.delete(k))return
+ if(edgeMode())sendFrame();else if(performance.now()<(quickKeys.get(k)||0))quickKeys.set(k,performance.now()+35)
 },true)
 // End active game input before editing fields. Short taps survive the 16 ms polling interval.
 document.addEventListener('focusin',e=>{if(inputField(e.target)&&pcMode==='kb')releaseInput()})
@@ -1834,10 +1866,10 @@ function keyDown(k){return down.has(k)||quickKeys.has(k)}
 
 
 window.onmousemove=e=>{if(pcMode==='both'){mx+=e.movementX;my+=e.movementY}}
-window.onmousedown=e=>{if(pcMode==='both'){e.preventDefault();down.add('M'+[0,2,1,3,4][e.button])}}
-window.onmouseup=e=>down.delete('M'+[0,2,1,3,4][e.button])
+window.onmousedown=e=>{if(pcMode==='both'){e.preventDefault();down.add('M'+[0,2,1,3,4][e.button]);buttonChanged()}}
+window.onmouseup=e=>{if(down.delete('M'+[0,2,1,3,4][e.button]))buttonChanged()}
 window.oncontextmenu=e=>{if(pcMode==='both')e.preventDefault()}
-window.addEventListener('wheel',e=>{if(pcMode==='both'){e.preventDefault();let i=e.deltaY<0?5:6,t=pc.mouse[i];if(t!==21)pulses.set(mouseTarget(t,i),performance.now()+65)}},{passive:false})
+window.addEventListener('wheel',e=>{if(pcMode==='both'){e.preventDefault();let i=e.deltaY<0?5:6,t=pc.mouse[i];if(t!==21)shortPulse(mouseTarget(t,i),65)}},{passive:false})
 function sendFrame(){
  if(!online||!writer||!(ready.L||ready.R))return
  const now=performance.now()

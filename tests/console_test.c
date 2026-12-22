@@ -38,6 +38,7 @@ static esp_err_t nvs_erase_key(int h,const char *name){
     return 0;
 }
 static int nvs_commit(int h){assert(h==nv);commits++;return 0;}
+static void clear_input(side_t *j){j->keys=j->dx=j->dy=0;}
 #include "console.h"
 
 int main(void){

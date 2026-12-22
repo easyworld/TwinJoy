@@ -89,6 +89,25 @@ with sync_playwright() as w:
  t.click('#kb');t.keyboard.press('k');cmd('D 0 0 0 1 0 0')
  t.wait_for_timeout(100)
  print('PASS immediate game shortcuts, numeric focus, keyboard pause, F6-F9 and digits')
+ # All eight transitions happen in one JS turn while the first write is pending.
+ reset()
+ do("""()=>{
+  parse('KEYS R depth=0 queued=8 sent=8 overflow=0 aborted=0 active=0')
+  for(let i=0;i<8;i++)for(const k of ['keydown','keyup'])
+   window.dispatchEvent(new KeyboardEvent(k,{key:'j',code:'KeyJ'}))
+ }""")
+ t.wait_for_function('!sending&&!queue.length')
+ assert frames()==['D 0 0 0 2 0 0','D 0 0 0 0 0 0']*8,frames()
+ reset()
+ t.keyboard.down('j');t.keyboard.down('k');t.keyboard.up('j');t.keyboard.up('k')
+ t.wait_for_function('!sending&&!queue.length')
+ masks=[int(f.split()[4],16) for f in frames()]
+ assert [n for i,n in enumerate(masks) if not i or masks[i-1]!=n]==[2,3,1,0]
+ reset()
+ t.keyboard.down('j');do("releaseInput()");t.keyboard.up('j');cmd('KEYS STOP')
+ assert do("!down.size&&!held.size&&!had")
+ do("keyStats={};$('keyStats').hidden=true")
+ print('PASS queued keyboard edges, chords, focus reset and legacy fallback')
  reset()
  drag(7,115,0)
  assert 'D 0 1500 0 0 0 0' in frames() and frames()[-1]=='D 0 0 0 0 0 0',frames()

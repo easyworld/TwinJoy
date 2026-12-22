@@ -2,8 +2,11 @@
 
 [项目首页](README.md) · [所有版本](https://github.com/easyworld/TwinJoy/releases)
 
-## 未发布
+## [v1.8.1](https://github.com/easyworld/TwinJoy/releases/tag/v1.8.1) · 2026-12-22
 
+- 修复网页键盘和虚拟按钮快速连按同一键时，多个短按合并成长按的问题。支持新协议时，网页立即发送按下和松开，旧固件保留原有短按保护。
+- 修复串口在同一次读取中收到按下和松开时，主机可能漏按的问题。左右手柄分别按顺序处理按键变化，摇杆和体感继续实时更新。
+- 新增 `TAP` 短按、`KEYS` 统计和 `KEYS STOP` 停止指令。控制台的「连接与诊断」显示按键积压和溢出情况。详见[串口协议](SERIAL.md#快速按键)。
 - [#1](https://github.com/easyworld/TwinJoy/issues/1) ESP32-C3 在保留原生 USB Serial/JTAG 的同时启用 UART0，支持 CH343 转串口开发板。感谢 @yooooohyou 提供复现步骤和参考修改。提交者已在 CH343 板上验证修复分支，合并后已在原生 USB 板上回归。
 
 ## [v1.8](https://github.com/easyworld/TwinJoy/releases/tag/v1.8) · 2026-12-22

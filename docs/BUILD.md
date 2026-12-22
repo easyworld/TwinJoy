@@ -16,6 +16,8 @@ idf.py -p PORT -b 460800 flash
 
 ## 固件结构
 
+[edges.h](../main/edges.h) 为每侧保存串口按键变化，提交报告时推进队列。摇杆位移单独更新。
+
 [amiibo.h](../main/amiibo.h) 处理右手柄 NFC 请求、分块读写和报告状态。[amiibo_control.h](../main/amiibo_control.h) 处理串口传输与 NVS 存储。连刷复用现有两个 540 字节缓冲区，网页使用浏览器自带的 Web Crypto 处理本地副本，固件只接收卡片数据。编译和[离线测试](../TESTING.md#本地自动化测试)无需任何卡片文件。
 
 [shell.h](../main/shell.h) 负责验证配色、修改 SPI 颜色响应和判断充电握把生效时机。
