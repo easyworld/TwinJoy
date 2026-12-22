@@ -416,7 +416,7 @@ function gripInfo(){
  retry?'已松开，准备第 '+(gripAttempt+1)+' 次 L + R':
  gripState==='holding'?'正在按住 '+chord+count:
  waiting&&gripRebuilt?'正在重新连接双手柄，连接后再试 L + R':waiting?'就绪后自动发送 '+chord:
- !good?'正在等待'+label:done?label+'已自动确认':aSent?'已发送确认键 · 请查看主机':lastChord&&gripAttempt>=3?'已尝试 3 次 · 请查看主机提示':lastChord?'已发送 '+lastChord+' · 请在主机上确认':label+'已就绪'
+ !good?'正在等待'+label:done?label+'已自动确认':aSent?'已发送确认键 · 请查看主机':lastChord&&gripAttempt>=3?'已尝试 '+gripAttempt+' 次 · 请查看主机提示':lastChord?'已发送 '+lastChord+' · 请在主机上确认':label+'已就绪'
  if($('gripStatus').textContent!==msg)txt('gripStatus',msg)
  $('gripStatus').classList.toggle('live',good&&!pendingGrip)
  $('regroup').hidden=!online||canWake()
@@ -791,7 +791,7 @@ function hostUI(){
   txt(id,(k==='L'?'左':'右')+'手柄　'+(!a?'':a.bond==='1'?'已配对':'未配对')+'\n'+
    (!a?'等待设备':ready[k]?'在线 · '+(+a.us/1000)+' ms':a.enabled==='0'?'已停用':a.conn==='1'?'正在初始化':hold?'已暂停回连':a.adv==='1'?'正在广播':'离线'))
  }
- const msg=!online?'请先连接开发板。':!host?'主机管理需要 v1.7 固件。':
+ const msg=!online?'请先连接开发板。':!host?'主机管理需要 v1.7 或更高版本固件。':
   busy?'正在广播，请等待主机画面恢复。':hold?'已暂停自动回连，重启后恢复。可在这里清除主机配对。':
   gripReady()?'手柄在线。重新连接会短暂断开手柄，清除配对前请先断开并暂停回连。':
   connected?'等待手柄初始化。若长时间未就绪，请重新连接。':

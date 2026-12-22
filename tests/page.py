@@ -298,13 +298,13 @@ with sync_playwright() as w:
   assert do("document.documentElement.scrollWidth<=360")
   t.set_viewport_size({'width':1366,'height':768})
  reset()
- for phase,count,hint in [('holding',1,'第 1 次'),('retry',1,'第 2 次'),('holding',2,'第 2 次'),('retry',2,'第 3 次'),('holding',3,'第 3 次'),('idle',3,'已尝试 3 次')]:
+ for phase,count,hint in [('holding',1,'第 1 次'),('retry',1,'第 2 次'),('holding',2,'第 2 次'),('retry',2,'第 3 次'),('holding',3,'第 3 次'),('idle',3,'已尝试 3 次'),('retry',3,'第 4 次'),('holding',6,'第 6 次'),('idle',6,'已尝试 6 次')]:
   line='GRIP BOTH saved=BOTH state='+phase+' attempt='+str(count)+' feedback=0'
   do('l=>inject(l)',('CHORD BOTH\n' if phase=='holding' else '')+line)
   t.wait_for_function("hint=>$('gripStatus').textContent.includes(hint)",arg=hint)
   assert t.is_disabled('#regroup')==(phase!='idle')
  assert not do("out.some(c=>/^(GRIP |REGROUP|LR|SLL|SLR)/.test(c))")
- print('PASS L+R retries are firmware-only and the page tracks the attempt')
+ print('PASS v1.8 L+R retries are firmware-only and the page tracks attempts 1 through 6')
  assert t.is_hidden('#confirmLabel')
  do("inject('GRIP BOTH saved=BOTH state=waiting attempt=0 feedback=0 auto_a=1 a_sent=0 rebuilt=1')")
  t.wait_for_function("gripRebuilt&&$('gripStatus').textContent.includes('重新连接双手柄')")

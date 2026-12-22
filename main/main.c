@@ -116,7 +116,7 @@ static void cancel_grip(void){
 // Offer the left identity first, retaining the normal rotation fallback.
 static void restart_pair(int64_t now){
     prefer=1;
-    grip_resume_at=now+(grip_fast_pair(&grip,now)?650000:1400000);
+    grip_resume_at=grip_resume_time(&grip,now);
     if(adv>=0 && ble_gap_adv_active() && !ble_gap_adv_stop())
         adv=advertising_side=-1;
     for(int i=0;i<2;i++)
@@ -136,9 +136,12 @@ static void service_grip(int64_t now){
         if(grip.attempt || ready==grip.selected || now>=grip.deadline)cancel_grip();
         return;
     }
-    if(grip_rebuild_due(&grip,now) &&
-       (!grip.attempt || (ready==GRIP_BOTH && grip_screen() && grip_initialized()))){
-        printf("REBUILD BOTH %s\n",grip.attempt?"NO_FEEDBACK":"LINK_TIMEOUT");
+    bool initialized=grip_initialized();
+    bool waiting=grip_wait_setup(&grip,initialized);
+    bool missing=waiting && ready==GRIP_BOTH && grip_screen() && grip_setup_timeout(&grip,now);
+    if(missing || (grip_rebuild_due(&grip,now) &&
+       (!grip.attempt || (ready==GRIP_BOTH && grip_screen() && initialized)))){
+        printf("REBUILD BOTH %s\n",missing?"SETUP_TIMEOUT":grip.attempt?"NO_FEEDBACK":"LINK_TIMEOUT");
         grip_rebuild(&grip);
         restart_pair(now);
         grip_status();
@@ -147,8 +150,8 @@ static void service_grip(int64_t now){
     const char *prev=grip_phase();
     // The grip screen is inferred, not readable. Require a late setup
     // query from each selected controller before allowing a single automatic A.
-    bool allow_a=auto_a && grip_screen() && grip_initialized();
-    if(grip_tick(&grip,connected,ready,now,allow_a)){
+    bool allow_a=auto_a && grip_screen() && initialized;
+    if(grip_tick(&grip,connected,waiting?0:ready,now,allow_a)){
         setup_used=true;
         printf("CHORD %s\n",grip_names[grip.selected]);
         grip_status();
@@ -166,6 +169,8 @@ static int install_key(ble_addr_t peer,const uint8_t *ltk){
 // a time and install that side's key before accepting its connection.
 static void next_ad(int64_t now){
     if(host_paused || now<restart_at || now<grip_resume_at)return;
+    if(grip.releasing_single && grip_fast_pair(&grip,now) &&
+       (ONLINE(&pad[0]) || ONLINE(&pad[1])))return;
     for(int i=0;i<2;i++){
         if(ONLINE(&pad[i]) && !pad[i].encrypted && now-pad[i].connected_at<12000000)return;
     }
@@ -294,9 +299,12 @@ static void command(side_t *j,const uint8_t *d,int size){
         // Delay only the newly initialized link, never a later manual retry.
         if(j->streaming && !j->setup_query){
             j->setup_query=true;
+            // Resume normal reports on both links without waiting out an idle slot.
+            if(grip_can_rebuild(&grip) && grip.deadline && grip_initialized())
+                pad[0].next_us=pad[1].next_us=0;
             j->shell_wait=SHELL_DELAY;
             int64_t now=esp_timer_get_time();
-            j->grip_after=now+grip_setup_delay(&grip,j->left,pad[!j->left].setup_query,now);
+            j->grip_after=now+grip_setup_delay(&grip,j->left,pad[!j->left].setup_query);
             if(!host_paused && !setup_used && j->enabled && grip_screen() && grip_initialized()){
                 setup_used=true;
                 if(!grip_active(&grip))grip_arm(&grip,grip.selected,esp_timer_get_time());
@@ -305,7 +313,7 @@ static void command(side_t *j,const uint8_t *d,int size){
         if(j->left) RESPONSE(L_RSP_01_0C); else RESPONSE(RSP_01_0C);break;
     case 0x1601: len=24;break;
     case 0x0a02:
-        if(n==4)grip_feedback(&grip,j->left);
+        if(n==4)grip_feedback(&grip,j->left,esp_timer_get_time());
         len=0;break;
     case 0x0907: case 0x0802: case 0x0a08: len=0; break;
     default: break;
@@ -394,6 +402,10 @@ static int gap(struct ble_gap_event *e,void *arg){
         memset(j->candidate,0,sizeof j->candidate);
         j->keys=j->dx=j->dy=0;
         restart_at=esp_timer_get_time()+250000;
+        if(grip.releasing_single && !ONLINE(&pad[0]) && !ONLINE(&pad[1])){
+            if(grip_fast_pair(&grip,esp_timer_get_time()))restart_at=grip_resume_at;
+            grip.releasing_single=false;
+        }
         break;
     case BLE_GAP_EVENT_CONN_UPDATE:
         if(!ble_gap_conn_find(j->conn,&desc)){
@@ -616,6 +628,10 @@ static void service_side(side_t *j,int64_t now){
             if(j->setup_query && j->shell_wait)j->shell_wait--;
         }
         unsigned period=j->interval*1250;
+        // Reduce only idle HID traffic while the host is still setting up.
+        // The BLE connection interval and command replies are unchanged.
+        if(grip_pace_idle(&grip,grip_initialized(),grip_screen(),mask,ami.running))
+            period=90000;
         j->next_us+=period;
         if(j->next_us<=now)j->next_us=now+period;
     }

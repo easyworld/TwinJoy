@@ -2,6 +2,13 @@
 
 [项目首页](README.md) · [所有版本](https://github.com/easyworld/TwinJoy/releases)
 
+## [v1.8](https://github.com/easyworld/TwinJoy/releases/tag/v1.8) · 2026-12-22
+
+- 加快已配对手柄从单侧横握切回双侧的过程。两侧初始化期间减少空闲报告，收齐初始化指令后同步短按 L + R，收到双侧反馈就停止重试。
+- 允许合并相邻两次尝试之间到达的双侧反馈。初始化指令迟到时等待两侧就绪，必要时重建一次连接。
+- ESP32-C3、S3、C6 双手柄自动确认均按住 A 约 200 ms。网页控制台显示固件实际尝试次数。
+- 增加[三款开发板的 300 轮实测记录](TESTING.md)和[交互式报告](https://github.com/easyworld/TwinJoy/releases/download/v1.8/TwinJoy-v1.8-grip-report.html)，列出各阶段耗时和测试条件。
+
 ## [v1.7](https://github.com/easyworld/TwinJoy/releases/tag/v1.7) · 2026-12-18
 
 - 新增[主机连接](docs/GUIDE.md#主机连接)管理，支持显式唤醒、重新连接、暂停回连和单独清除主机配对。可查看两侧连接间隔和外设报告的电量。
