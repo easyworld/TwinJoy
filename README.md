@@ -2,7 +2,7 @@
 
 **用一块 ESP32 模拟 Joy-Con 2，让键盘和鼠标控制 Nintendo Switch 2。**
 
-[下载固件](#固件下载) · [快速开始](#快速开始) · [使用指南](docs/GUIDE.md) · [v1.8.1 正式版](https://github.com/easyworld/TwinJoy/releases/tag/v1.8.1)
+[打开在线控制台](https://easyworld.github.io/controller.html) · [下载固件](#固件下载) · [快速开始](#快速开始) · [使用指南](docs/GUIDE.md) · [v1.8.1 正式版](https://github.com/easyworld/TwinJoy/releases/tag/v1.8.1)
 
 把低功耗蓝牙（BLE）键鼠直接配对到开发板，配置完成后就能脱离电脑使用。也可以用浏览器转发电脑上的键鼠输入。两种方式可以混用，比如用笔记本键盘控制移动，用直连开发板的鼠标控制视角。
 
@@ -20,7 +20,7 @@
 
 TwinJoy 稳定支持 **ESP32-C3、ESP32-S3 和 ESP32-C6**，三款芯片都已通过 Switch 2 实机验证。
 
-从下表下载对应型号的固件，再下载三款芯片共用的[网页控制台（controller.html）](https://github.com/easyworld/TwinJoy/releases/download/v1.8.1/controller.html)。无需编译或部署服务器。
+从下表下载对应型号的固件。三款芯片共用一个[在线控制台](https://easyworld.github.io/controller.html)，也可以下载 [controller.html](https://github.com/easyworld/TwinJoy/releases/download/v1.8.1/controller.html) 离线使用。
 
 | 开发板芯片 | 连接电脑的接口 | 固件下载 |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ TwinJoy 稳定支持 **ESP32-C3、ESP32-S3 和 ESP32-C6**，三款芯片都已�
 > 烧录会覆盖板上的原有固件和配置。请先备份需要保留的数据，并核对芯片型号。
 
 1. **烧录固件**　用 USB 数据线连接开发板，在烧录工具中选择芯片和串口，将上表对应的文件写入地址 `0x0`，然后重启开发板。也可以[用 esptool 烧录](docs/GUIDE.md#命令行烧录)。
-2. **选择握法**　用 Chrome 或 Edge 打开 `controller.html`，在 **手柄总览** 选择 **仅左手柄**、**左右手柄**（默认）或 **仅右手柄**。点击 **连接设备**，选择开发板串口。
+2. **选择握法**　用 Chrome 或 Edge 打开 [TwinJoy 在线控制台](https://easyworld.github.io/controller.html)，在 **手柄总览** 选择 **仅左手柄**、**左右手柄**（默认）或 **仅右手柄**。点击 **连接设备**，选择开发板串口。
 3. **连接主机**　在 Switch 2 打开 **手柄 → 更改握法／顺序**。双手柄会自动按 L + R，单手柄会自动按 SL + SR。默认开启自动确认，组合成功后主机会返回手柄菜单。
 
 要切换握法，先回到主机的 **更改握法／顺序**，再在网页选择新模式。如果主机仍等待组合键，点击 **重新组合**。需要手动确认时，可关闭[自动确认](docs/GUIDE.md#手柄模式)。

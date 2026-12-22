@@ -1,6 +1,6 @@
 # TwinJoy 使用指南
 
-[项目首页](../README.md) · [固件下载](../README.md#固件下载) · [连接主机](../README.md#快速开始) · [默认键位](#默认键位) · [常见问题](#常见问题)
+[项目首页](../README.md) · [在线控制台](https://easyworld.github.io/controller.html) · [固件下载](../README.md#固件下载) · [连接主机](../README.md#快速开始) · [默认键位](#默认键位) · [常见问题](#常见问题)
 
 ## 命令行烧录
 
@@ -32,7 +32,9 @@ python -m esptool --chip esp32c6 -p PORT -b 460800 write-flash 0x0 twinjoy-esp32
 
 若原固件占用了原生 USB 接口，可按住 BOOT，短按并松开 RESET 后再松开 BOOT，等待串口出现。烧录后若仍在下载模式，松开 BOOT 并按一次 RESET。
 
-烧录完成后，按[快速开始](../README.md#快速开始)连接网页控制台并在 Switch 2 上配对。
+烧录完成后，用桌面版 Chrome 或 Edge 打开[在线控制台](https://easyworld.github.io/controller.html)，按[快速开始](../README.md#快速开始)连接开发板并在 Switch 2 上配对。
+
+在线控制台和本地打开的 `controller.html` 使用不同的浏览器存储。要在两者之间迁移键位和灵敏度方案，请先在原页面导出 JSON，再在新页面导入。
 
 ## 手柄模式
 
