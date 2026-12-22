@@ -2,6 +2,10 @@
 
 [项目首页](README.md) · [所有版本](https://github.com/easyworld/TwinJoy/releases)
 
+## 未发布
+
+- [#1](https://github.com/easyworld/TwinJoy/issues/1) ESP32-C3 在保留原生 USB Serial/JTAG 的同时启用 UART0，支持 CH343 转串口开发板。感谢 @yooooohyou 提供复现步骤和参考修改。两种 C3 接口均待实板复测。
+
 ## [v1.7](https://github.com/easyworld/TwinJoy/releases/tag/v1.7) · 2026-12-18
 
 - 新增[主机连接](docs/GUIDE.md#主机连接)管理，支持显式唤醒、重新连接、暂停回连和单独清除主机配对。可查看两侧连接间隔和外设报告的电量。

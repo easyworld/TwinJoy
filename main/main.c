@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // ESP32-C3/S3/C6 port of desktopsetup/XD2Joy 38e3a59, dual Joy-Con 2, Dec 2026.
 #include <stdio.h>
-#if CONFIG_IDF_TARGET_ESP32C6 && CONFIG_ESP_CONSOLE_UART_DEFAULT
+#if (CONFIG_IDF_TARGET_ESP32C3 || CONFIG_IDF_TARGET_ESP32C6) && CONFIG_ESP_CONSOLE_UART_DEFAULT
 #include "driver/uart.h"
 #include "driver/uart_vfs.h"
 #define TWINJOY_UART 1
