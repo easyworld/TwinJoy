@@ -2,6 +2,10 @@
 
 [项目首页](README.md) · [所有版本](https://github.com/easyworld/TwinJoy/releases)
 
+## 未发布
+
+- [#1](https://github.com/easyworld/TwinJoy/issues/1) ESP32-C3 在保留原生 USB Serial/JTAG 的同时启用 UART0，支持 CH343 转串口开发板。感谢 @yooooohyou 提供复现步骤和参考修改。提交者已在 CH343 板上验证修复分支，合并后已在原生 USB 板上回归。
+
 ## [v1.8](https://github.com/easyworld/TwinJoy/releases/tag/v1.8) · 2026-12-22
 
 - 加快已配对手柄从单侧横握切回双侧的过程。两侧初始化期间减少空闲报告，收齐初始化指令后同步短按 L + R，收到双侧反馈就停止重试。

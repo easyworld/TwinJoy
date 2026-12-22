@@ -5,7 +5,7 @@ mock="""window.out=[]
 let mockReader
 window.inject=l=>mockReader.enqueue(new TextEncoder().encode(l+'\\n'))
 Object.defineProperty(navigator,'serial',{value:{requestPort:async options=>(window.requestedPorts=options.filters,{
- open:async()=>{},close:async()=>{},
+ open:async options=>{window.openedBaud=options.baudRate},close:async()=>{},
  writable:new WritableStream({write(a){out.push(new TextDecoder().decode(a).trim())}}),
  readable:new ReadableStream({start(c){mockReader=c}})
 })}})
@@ -40,6 +40,8 @@ with sync_playwright() as w:
      return b.left>a.right && b.top<a.bottom && b.bottom>a.top && n.scrollHeight<=n.clientHeight && n.scrollWidth<=n.clientWidth}"""),width
  print('PASS inline connection notices without layout shift')
  t.click('#open')
+ t.wait_for_function("window.out.includes('?')")
+ assert t.evaluate('openedBaud')==115200
  t.evaluate('l=>inject(l)',sample)
  t.wait_for_timeout(130)
  assert t.inner_text('#usb')=='ESP32-C3 已连接'

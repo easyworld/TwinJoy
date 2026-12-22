@@ -30,6 +30,8 @@ TwinJoy 稳定支持 **ESP32-C3、ESP32-S3 和 ESP32-C6**，三款芯片都已�
 
 [固件 SHA-256 校验值](firmware/SHA256SUMS.txt) · [打包下载源码、固件和控制台](https://github.com/easyworld/TwinJoy/releases/download/v1.8/TwinJoy-v1.8.zip)
 
+如果你的 ESP32-C3 只有 CH343 转 UART0 接口，请按[串口排查指南](docs/GUIDE.md#常见问题)构建主分支固件。上表的 v1.8 固件在 C3 上仅支持原生 USB。
+
 ## 快速开始
 
 你需要一块至少有 4 MiB 闪存的开发板、一根 USB 数据线和一台装有桌面版 Chrome 或 Edge 的电脑。

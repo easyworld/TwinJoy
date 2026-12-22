@@ -2,6 +2,17 @@
 
 [返回项目首页](README.md) · [串口协议](SERIAL.md) · [测试源码](tests/)
 
+## ESP32-C3 双串口兼容性 · Issue #1
+
+2026 年 12 月 22 日，ESP-IDF 6.1.1 全新配置构建。确认主控制台为 UART0 115200，第二控制台为原生 USB Serial/JTAG。ELF 包含两套读写函数和独立输入缓冲。应用镜像与合并镜像的芯片类型、分区偏移和摘要通过校验。
+
+本机用模拟的读写端点检查了固件输入解析与 ESP-IDF 控制台输出分发，覆盖单端输入、交错分段、CR/LF、跨 64 字节读取和 2 万条交错命令。网页模拟串口测试检查两种 USB 设备过滤条件、115200 波特率、首次查询和 C3 状态回读。
+
+- **CH343 转 UART0**　[提交者实测](https://github.com/easyworld/TwinJoy/issues/1#issuecomment-7936540886)修复分支 `1dcdef3`，115200 8N1 发送 `?` 收到两侧状态，网页连接、读取状态、断开后重连均通过。未在该板上复测合并后的镜像。
+- **原生 USB Serial/JTAG**　合并到 v1.8 后，以 `v1.8.1-dev` 应用镜像在 C3 实板验证。保留配对，唤醒 Switch 2 后两侧均加密、订阅。通过原生 USB 发送 `?` 收到两侧状态，以 60 Hz 连发 180 组中立 `D` 和 `VIEW`，收到 180 条回复。Edge 自动化通过串口桥接入该板，验证控制页初次连接和重连都能识别板型、固件及双侧状态。在主机「检查按键」中，网页键盘和虚拟按钮分别按住 80 ms、松开 80 ms 连发 A，各显示 8/8 次。桥接测试未覆盖浏览器原生串口选择框。
+
+以上验证的是接口收发。短脉冲能否逐次送达主机需另测，不能用串口回复条数代替。v1.8 正式版的 C3 镜像不含此修复。
+
 ## v1.8 握法切换报告
 
 [下载交互式报告](https://github.com/easyworld/TwinJoy/releases/download/v1.8/TwinJoy-v1.8-grip-report.html) · [下载报告及 CSV](https://github.com/easyworld/TwinJoy/releases/download/v1.8/TwinJoy-v1.8-grip-results.zip) · [仓库内的逐轮数据](docs/reports/grip-20261222/)
